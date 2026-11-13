@@ -18,7 +18,6 @@ import type {
 import {
   type Cave,
   type CaveDate,
-  REGIONS,
   REGION_COUNT,
   REGION_H,
   caveDate,
@@ -38,6 +37,7 @@ import {
   deedsFor,
   rankFor,
 } from '../../shared/lore.ts';
+import { regionInfo, themeFor } from '../../shared/themes.ts';
 import type { Store } from './store.ts';
 
 export const BASE_LIGHT = 30;
@@ -412,6 +412,7 @@ export const getSession = async (
     deeds: deedViews(date, s),
     canSign: !s.sign,
     trailBy: trailOwner(trodRaw[String(s.pos)], player),
+    theme: themeFor(date.dayNum),
   };
 };
 
@@ -644,8 +645,10 @@ export const getResult = async (
     relicFoundBy: relicFoundBy ?? null,
     community,
     leaders,
-    todayRegion: (REGIONS[date.dayIdx] as (typeof REGIONS)[number]).name,
-    tomorrowRegion: date.dayIdx + 1 < REGION_COUNT ? (REGIONS[date.dayIdx + 1]?.name ?? null) : null,
+    todayRegion: regionInfo(themeFor(date.dayNum), date.dayIdx).name,
+    // Tomorrow may wear a different theme, so name it the way it will look.
+    tomorrowRegion:
+      date.dayIdx + 1 < REGION_COUNT ? regionInfo(themeFor(date.dayNum + 1), date.dayIdx + 1).name : null,
     msToReset: date.msToReset,
     deeds: deedViews(date, s),
     title: rankFor(Number(lifeTiles ?? 0)),
@@ -706,7 +709,8 @@ export const getSummary = async (
 ): Promise<SummaryResponse> => {
   const date = caveDate(nowMs);
   const cave = await caveOf(store, date.week);
-  const region = REGIONS[date.dayIdx] as (typeof REGIONS)[number];
+  const theme = themeFor(date.dayNum);
+  const region = regionInfo(theme, date.dayIdx);
   const [community, streak, s, relicFoundBy, lifeTiles] = await Promise.all([
     communityFor(store, cave, date),
     streakFor(store, date, player.id),
@@ -727,12 +731,13 @@ export const getSummary = async (
     rankTitle: player.id ? rankFor(Number(lifeTiles ?? 0)).title : null,
     relicFoundBy: relicFoundBy ?? null,
     deedsDone: s.deeds.length,
+    theme,
   };
 };
 
 /** Title for the day's post, e.g. "Lantern · Day 3: The Flooded Gallery". */
 export const postTitle = (nowMs: number): string => {
   const date = caveDate(nowMs);
-  const region = REGIONS[date.dayIdx] as (typeof REGIONS)[number];
+  const region = regionInfo(themeFor(date.dayNum), date.dayIdx);
   return `Lantern · Day ${date.dayIdx + 1}: ${region.name}`;
 };

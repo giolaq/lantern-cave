@@ -14,7 +14,8 @@ import type {
   StepResponse,
   Tiles,
 } from '../shared/api.ts';
-import { CAVE_H, CAVE_W, REGIONS, REGION_COUNT, REGION_H, idxX, idxY, regionOf, toIdx } from '../shared/cave.ts';
+import { CAVE_H, CAVE_W, REGION_COUNT, REGION_H, idxX, idxY, regionOf, toIdx } from '../shared/cave.ts';
+import { THEMES, THEME_ORDER, type ThemeId, regionInfo } from '../shared/themes.ts';
 import { DEED_LABELS, type DeedView, SIGN_PHRASES } from '../shared/lore.ts';
 import { isMuted, setMuted, sfx, unlockSound } from './sound.ts';
 
@@ -64,6 +65,7 @@ let others: OtherView[] = [];
 let deeds: DeedView[] = [];
 
 let session: SessionResponse | null = null;
+let theme: ThemeId = 'cave';
 let pos = 0;
 let light = 0;
 let maxLight = 1;
@@ -226,8 +228,7 @@ const renderDeeds = (popId?: string): void => {
 
 const refreshHud = (bump = false): void => {
   if (!session) return;
-  const region = REGIONS[regionOf(pos)] ?? REGIONS[0];
-  regionEl.textContent = region?.name ?? '';
+  regionEl.textContent = regionInfo(theme, regionOf(pos)).name;
   dayEl.textContent = `Day ${session.dayIdx + 1} of ${REGION_COUNT} · ${session.community.explorersToday} exploring`;
   lightNumEl.textContent = String(light);
   lightFillEl.style.width = `${Math.min(100, (light / maxLight) * 100)}%`;
@@ -337,7 +338,7 @@ const celebrate = (event: GameEvent, at: number): void => {
     return;
   }
   if (event.type === 'relic') {
-    const name = REGIONS[event.region]?.name ?? 'this region';
+    const name = regionInfo(theme, event.region).name;
     const color = accentOf(event.region);
     burst(at, color, 46, 1.5);
     burst(at, [255, 255, 255], 14, 1.1, 120);
@@ -736,6 +737,42 @@ el('light-num').closest('.light')?.addEventListener('click', () => {
   }
 });
 
+// ---- Theme cheat ------------------------------------------------------------
+// Type "biome" on a keyboard, or tap the region name five times quickly, to try
+// the next theme. It only changes this screen, so it is safe for anyone to use.
+
+let themeOverride: ThemeId | null = null;
+
+const nextTheme = (): void => {
+  const next = THEME_ORDER[(THEME_ORDER.indexOf(theme) + 1) % THEME_ORDER.length] as ThemeId;
+  themeOverride = next;
+  applyTheme(next);
+  shade.clear();
+  toast(`${THEMES[next].name}. Only on your screen.`, 2200);
+  sfx.deed();
+  refreshHud();
+};
+
+let typedTheme = '';
+window.addEventListener('keydown', (event) => {
+  if (event.key.length !== 1) return;
+  typedTheme = (typedTheme + event.key.toLowerCase()).slice(-5);
+  if (typedTheme === 'biome') {
+    typedTheme = '';
+    nextTheme();
+  }
+});
+
+let regionTaps: number[] = [];
+regionEl.addEventListener('click', () => {
+  const now = performance.now();
+  regionTaps = [...regionTaps.filter((t) => now - t < 2000), now];
+  if (regionTaps.length >= 5) {
+    regionTaps = [];
+    nextTheme();
+  }
+});
+
 // ---- How to play ------------------------------------------------------------
 
 const HELP_SEEN = 'lantern-help-seen';
@@ -855,32 +892,113 @@ const hexToRgb = (hex: string): number[] => [
   parseInt(hex.slice(3, 5), 16),
   parseInt(hex.slice(5, 7), 16),
 ];
-const ACCENTS = REGIONS.map((r) => hexToRgb(r.accent));
 const BLACK = [6, 8, 13];
 const WHITE = [255, 255, 255];
-const TRAIL = [84, 66, 46];
 
-// Rock and ground take a little of each region's colour, so every day's stretch looks different.
 const tint = (base: readonly number[], accent: readonly number[], t: number): number[] =>
   base.map((v, n) => v + ((accent[n] as number) - v) * t);
-const ROCK = ACCENTS.map((a) => ({
-  top: tint([62, 72, 98], a, 0.18),
-  left: tint([24, 29, 44], a, 0.1),
-  right: tint([40, 47, 70], a, 0.14),
-  ground: tint([32, 38, 55], a, 0.1),
-}));
 
-// What grows in each region: on top of the rock, on the floor, and on the rock faces.
-type Flora = { top: 'stalagmite' | 'crystal'; floor: 'mushroom' | 'pool' | null; glyphs: boolean };
-const FLORA: readonly Flora[] = [
-  { top: 'stalagmite', floor: 'mushroom', glyphs: false },
-  { top: 'stalagmite', floor: 'mushroom', glyphs: false },
-  { top: 'stalagmite', floor: 'pool', glyphs: false },
-  { top: 'crystal', floor: null, glyphs: false },
-  { top: 'stalagmite', floor: null, glyphs: false },
-  { top: 'stalagmite', floor: 'mushroom', glyphs: true },
-  { top: 'crystal', floor: 'pool', glyphs: false },
-];
+// What grows in each region: on top of the walls, on the floor, and painted on the walls.
+type Flora = {
+  top: 'stalagmite' | 'crystal' | 'tree' | 'pine' | 'antenna';
+  floor: 'mushroom' | 'pool' | 'grass' | null;
+  glyphs: boolean;
+};
+
+type Look = {
+  top: number[];
+  left: number[];
+  right: number[];
+  ground: number[];
+  trail: number[];
+  /** Background, centre then edge. */
+  bg: [string, string];
+  flora: Flora[];
+  mote: 'dust' | 'firefly' | 'pixel';
+};
+
+const LOOKS: Record<ThemeId, Look> = {
+  cave: {
+    top: [62, 72, 98],
+    left: [24, 29, 44],
+    right: [40, 47, 70],
+    ground: [32, 38, 55],
+    trail: [84, 66, 46],
+    bg: ['rgb(13,17,28)', 'rgb(4,5,9)'],
+    flora: [
+      { top: 'stalagmite', floor: 'mushroom', glyphs: false },
+      { top: 'stalagmite', floor: 'mushroom', glyphs: false },
+      { top: 'stalagmite', floor: 'pool', glyphs: false },
+      { top: 'crystal', floor: null, glyphs: false },
+      { top: 'stalagmite', floor: null, glyphs: false },
+      { top: 'stalagmite', floor: 'mushroom', glyphs: true },
+      { top: 'crystal', floor: 'pool', glyphs: false },
+    ],
+    mote: 'dust',
+  },
+  forest: {
+    top: [46, 78, 48],
+    left: [24, 32, 22],
+    right: [36, 50, 32],
+    ground: [30, 46, 32],
+    trail: [96, 72, 44],
+    bg: ['rgb(12,26,24)', 'rgb(3,8,7)'],
+    flora: [
+      { top: 'tree', floor: 'grass', glyphs: false },
+      { top: 'pine', floor: 'grass', glyphs: false },
+      { top: 'tree', floor: 'pool', glyphs: false },
+      { top: 'tree', floor: 'mushroom', glyphs: false },
+      { top: 'pine', floor: 'grass', glyphs: false },
+      { top: 'tree', floor: 'mushroom', glyphs: true },
+      { top: 'pine', floor: 'pool', glyphs: false },
+    ],
+    mote: 'firefly',
+  },
+  neon: {
+    top: [44, 42, 68],
+    left: [16, 14, 28],
+    right: [28, 25, 46],
+    ground: [22, 20, 36],
+    trail: [44, 36, 74],
+    bg: ['rgb(24,10,40)', 'rgb(5,3,12)'],
+    flora: [
+      { top: 'antenna', floor: null, glyphs: false },
+      { top: 'antenna', floor: null, glyphs: true },
+      { top: 'antenna', floor: 'pool', glyphs: false },
+      { top: 'crystal', floor: null, glyphs: false },
+      { top: 'antenna', floor: null, glyphs: false },
+      { top: 'antenna', floor: null, glyphs: true },
+      { top: 'crystal', floor: 'pool', glyphs: false },
+    ],
+    mote: 'pixel',
+  },
+};
+
+type Palette = { top: number[]; left: number[]; right: number[]; ground: number[] };
+let look: Look = LOOKS.cave;
+let ACCENTS: number[][] = [];
+let ROCK: Palette[] = [];
+let FLORA: Flora[] = [];
+let TRAIL: number[] = [];
+
+/** Dresses the cave for a theme. Walls and ground take a little of each region's colour. */
+const applyTheme = (id: ThemeId): void => {
+  theme = id;
+  look = LOOKS[id];
+  ACCENTS = THEMES[id].regions.map((r) => hexToRgb(r.accent));
+  ROCK = ACCENTS.map((a) => ({
+    top: tint(look.top, a, 0.18),
+    left: tint(look.left, a, 0.1),
+    right: tint(look.right, a, 0.14),
+    ground: tint(look.ground, a, 0.1),
+  }));
+  FLORA = look.flora;
+  TRAIL = look.trail;
+  document.body.dataset.theme = id;
+  const kicker = document.getElementById('help-kicker');
+  if (kicker) kicker.textContent = THEMES[id].tagline;
+};
+applyTheme('cave');
 
 const HINT_VECTORS: readonly (readonly [number, number])[] = [
   [1, 0],
@@ -947,8 +1065,8 @@ const draw = (now: number): void => {
   }
 
   const deep = ctx.createRadialGradient(viewW / 2, viewH * 0.55, 0, viewW / 2, viewH * 0.55, Math.max(viewW, viewH) * 0.8);
-  deep.addColorStop(0, 'rgb(13,17,28)');
-  deep.addColorStop(1, 'rgb(4,5,9)');
+  deep.addColorStop(0, look.bg[0]);
+  deep.addColorStop(1, look.bg[1]);
   ctx.fillStyle = deep;
   ctx.fillRect(0, 0, viewW, viewH);
 
@@ -1048,7 +1166,7 @@ const draw = (now: number): void => {
       const region = regionOf(i);
       const walked = trod.has(i);
       const lit = Math.min(1, ((walked ? 0.5 : 0.36) + 0.62 * near) * age);
-      const pal = ROCK[region] ?? (ROCK[0] as (typeof ROCK)[number]);
+      const pal = ROCK[region] ?? (ROCK[0] as Palette);
       diamond(cx, cy, tw + 1, th + 1);
       ctx.fillStyle = mix(BLACK, walked ? TRAIL : pal.ground, lit * (0.84 + g * 0.16));
       ctx.fill();
@@ -1079,8 +1197,37 @@ const draw = (now: number): void => {
         ctx.fill();
       }
 
+      if (theme === 'neon') {
+        // A lit grid, brighter where the lantern reaches.
+        ctx.strokeStyle = rgba(accentOf(region), (0.08 + 0.32 * near) * age);
+        ctx.lineWidth = 1;
+        diamond(cx, cy, tw * 0.92, th * 0.92);
+        ctx.stroke();
+      }
+
       const flora = FLORA[region] as Flora;
-      if (flora.floor === 'pool' && g > 0.5 && !walked) {
+      if (flora.floor === 'grass' && !walked && g > 0.4) {
+        // Tufts of grass, and now and then a small flower.
+        ctx.strokeStyle = mix(BLACK, [92, 150, 80], Math.min(1, 0.3 + lit));
+        ctx.lineWidth = Math.max(1, tw * 0.02);
+        ctx.beginPath();
+        for (let n = 0; n < 3; n++) {
+          const gx = cx + (grain(i + n * 5) - 0.5) * tw * 0.5;
+          const gy = cy + (grain(i + n * 9) - 0.5) * th * 0.5;
+          ctx.moveTo(gx - tw * 0.03, gy);
+          ctx.lineTo(gx - tw * 0.05, gy - th * 0.22);
+          ctx.moveTo(gx, gy);
+          ctx.lineTo(gx + tw * 0.01, gy - th * 0.3);
+          ctx.moveTo(gx + tw * 0.03, gy);
+          ctx.lineTo(gx + tw * 0.06, gy - th * 0.2);
+        }
+        ctx.stroke();
+        if (g > 0.9) {
+          ctx.fillStyle = mix(BLACK, tint(accentOf(region), WHITE, 0.3), Math.min(1, 0.4 + lit));
+          ellipse(cx + tw * 0.12, cy - th * 0.1, tw * 0.03, tw * 0.025);
+          ctx.fill();
+        }
+      } else if (flora.floor === 'pool' && g > 0.5 && !walked) {
         // Still water that picks up the lantern.
         const accent = accentOf(region);
         ellipse(cx, cy, tw * 0.3, th * 0.3);
@@ -1110,8 +1257,9 @@ const draw = (now: number): void => {
         const accent = accentOf(region);
         const own = mine.has(i);
         const glow = (own ? 1 : fresh.has(i) ? 0.7 : 0.42) * age;
-        ctx.strokeStyle = rgba(accent, glow * (0.2 + 0.25 * near));
-        ctx.lineWidth = Math.max(1, tw * 0.028);
+        const neon = theme === 'neon';
+        ctx.strokeStyle = rgba(accent, glow * (neon ? 0.55 + 0.3 * near : 0.2 + 0.25 * near));
+        ctx.lineWidth = Math.max(1, tw * (neon ? 0.04 : 0.028));
         if (isTrod(x + 1, y)) {
           ctx.beginPath();
           ctx.moveTo(cx, cy);
@@ -1194,7 +1342,7 @@ const draw = (now: number): void => {
     const g2 = grain(i + 9173);
     const near = lightAt(i, x, y);
     const region = regionOf(i);
-    const pal = ROCK[region] ?? (ROCK[0] as (typeof ROCK)[number]);
+    const pal = ROCK[region] ?? (ROCK[0] as Palette);
     const accent = accentOf(region);
     const flora = FLORA[region] as Flora;
     const lit = (0.4 + 0.66 * near) * (0.35 + 0.65 * age);
@@ -1235,14 +1383,35 @@ const draw = (now: number): void => {
     poly(cx - tw / 2, cy - h * 0.22, cx, cy + th / 2 - h * 0.22, cx + tw / 2, cy - h * 0.22, cx + tw / 2, cy, cx, cy + th / 2, cx - tw / 2, cy);
     ctx.fill();
 
+    // Server racks: rows of lights on both faces, some blinking.
+    if (theme === 'neon' && h > wh * 0.25) {
+      for (const south of [true, false]) {
+        ctx.save();
+        if (south) ctx.transform(tw / 2, th / 2, 0, -h, cx - tw / 2, cy);
+        else ctx.transform(tw / 2, -th / 2, 0, -h, cx, cy + th / 2);
+        const rows = Math.max(1, Math.round(h / (th * 0.42)));
+        for (let r = 0; r < rows; r++) {
+          for (let c = 0; c < 3; c++) {
+            const k = grain(i * 7 + c * 13 + r * 31 + (south ? 0 : 5));
+            if (k < 0.45) continue;
+            const blink = k > 0.9 ? (Math.sin(now / (260 + k * 500) + k * 40) > 0 ? 1 : 0.15) : 1;
+            ctx.fillStyle = rgba(k > 0.8 ? WHITE : accent, alpha * blink * (0.35 + 0.45 * k));
+            ctx.fillRect(0.12 + c * 0.28, (r + 0.35) / (rows + 0.2), 0.16, 0.32 / (rows + 0.2));
+          }
+        }
+        ctx.restore();
+      }
+    }
+
     // Paintings left on the rock by whoever was here before.
     if (flora.glyphs && g > 0.45 && !front) {
       const south = g2 < 0.5;
       ctx.save();
       if (south) ctx.transform(tw / 2, th / 2, 0, -h, cx - tw / 2, cy);
       else ctx.transform(tw / 2, -th / 2, 0, -h, cx, cy + th / 2);
-      ctx.strokeStyle = rgba([226, 150, 84], alpha * Math.min(1, 0.28 + (south ? southLit : eastLit)));
-      ctx.lineWidth = 0.055;
+      const paint = theme === 'neon' ? accent : theme === 'forest' ? [214, 196, 150] : [226, 150, 84];
+      ctx.strokeStyle = rgba(paint, alpha * Math.min(1, (theme === 'neon' ? 0.7 : 0.28) + (south ? southLit : eastLit)));
+      ctx.lineWidth = theme === 'neon' ? 0.08 : 0.055;
       ctx.lineCap = 'round';
       ctx.beginPath();
       const shape = Math.floor(g * 40) % 4;
@@ -1294,6 +1463,21 @@ const draw = (now: number): void => {
     ctx.fillStyle = `rgba(255,255,255,${0.035 + 0.06 * near})`;
     ctx.fill();
 
+    // Neon blocks keep a glowing edge of their own, lit or not.
+    if (theme === 'neon') {
+      ctx.globalCompositeOperation = 'lighter';
+      ctx.strokeStyle = rgba(accent, (0.35 + 0.4 * near) * age * alpha);
+      ctx.lineWidth = Math.max(1, tw * 0.025);
+      ctx.beginPath();
+      ctx.moveTo(cx - tw / 2, cy - h);
+      ctx.lineTo(cx, cy + th / 2 - h);
+      ctx.lineTo(cx + tw / 2, cy - h);
+      ctx.moveTo(cx, cy + th / 2 - h);
+      ctx.lineTo(cx, cy + th / 2);
+      ctx.stroke();
+      ctx.globalCompositeOperation = 'source-over';
+    }
+
     // Warm rim along the front edges of the top.
     if (near > 0.05) {
       ctx.strokeStyle = `rgba(255,196,130,${0.36 * near * age})`;
@@ -1305,7 +1489,74 @@ const draw = (now: number): void => {
       ctx.stroke();
     }
 
-    if (age > 0.6 && g > 0.76 && !front) {
+    const leafy = flora.top === 'tree' || flora.top === 'pine';
+    if (leafy && age > 0.5 && front && g > 0.45) {
+      // A low bush on walls that edge the path.
+      ctx.fillStyle = mix(BLACK, tint([40, 84, 44], accent, 0.12), Math.min(1, lit * 1.1));
+      ellipse(cx + (g2 - 0.5) * tw * 0.3, cy - h - th * 0.12, tw * 0.2, th * 0.3);
+      ctx.fill();
+    }
+    if (leafy && age > 0.6 && !front && g > 0.25) {
+      const tx = cx + (g2 - 0.5) * tw * 0.2;
+      const ty = cy - h + th * 0.05;
+      const leaf = tint([38, 86, 44], accent, 0.12);
+      const sunny = Math.min(1, lit * 1.25);
+      // Trunk.
+      ctx.fillStyle = mix(BLACK, [70, 50, 34], sunny);
+      ctx.fillRect(tx - tw * 0.03, ty - th * 0.6, tw * 0.06, th * 0.6);
+      if (flora.top === 'pine' || g2 > 0.8) {
+        for (let n = 0; n < 3; n++) {
+          const w = tw * (0.3 - n * 0.07);
+          const base = ty - th * (0.45 + n * 0.55);
+          poly(tx - w, base, tx, base - th * 0.9, tx + w, base);
+          ctx.fillStyle = mix(BLACK, leaf, sunny * (0.75 + n * 0.08));
+          ctx.fill();
+          poly(tx, base, tx, base - th * 0.9, tx + w, base);
+          ctx.fillStyle = mix(BLACK, tint(leaf, WHITE, 0.08), Math.min(1, sunny * (0.85 + n * 0.08)));
+          ctx.fill();
+        }
+      } else {
+        const r = tw * (0.17 + g * 0.06);
+        const blobs: [number, number, number, number][] = [
+          [-0.45, -1.2, 0.85, 0.7],
+          [0.45, -1.15, 0.8, 0.78],
+          [0, -1.75, 1, 0.9],
+        ];
+        for (const [bx, by, br, shade] of blobs) {
+          ctx.fillStyle = mix(BLACK, leaf, sunny * shade);
+          ellipse(tx + bx * r, ty + by * r, br * r, br * r * 0.9);
+          ctx.fill();
+        }
+        ctx.fillStyle = mix(BLACK, tint(leaf, WHITE, 0.15), sunny * 0.9);
+        ellipse(tx + r * 0.25, ty - r * 2.05, r * 0.45, r * 0.32);
+        ctx.fill();
+      }
+    }
+    if (flora.top === 'antenna' && age > 0.6 && !front && g > 0.72) {
+      const tx = cx + (g2 - 0.5) * tw * 0.3;
+      const ty = cy - h;
+      const mast = tw * (0.3 + g2 * 0.3);
+      ctx.strokeStyle = mix(BLACK, [90, 90, 120], Math.min(1, lit + 0.2));
+      ctx.lineWidth = Math.max(1, tw * 0.02);
+      ctx.beginPath();
+      ctx.moveTo(tx, ty);
+      ctx.lineTo(tx, ty - mast);
+      ctx.moveTo(tx - tw * 0.06, ty - mast * 0.6);
+      ctx.lineTo(tx + tw * 0.06, ty - mast * 0.6);
+      ctx.stroke();
+      const on = Math.sin(now / 500 + g * 30) > -0.3;
+      if (on) {
+        ctx.globalCompositeOperation = 'lighter';
+        ctx.fillStyle = rgba(accent, 0.25 * alpha);
+        ellipse(tx, ty - mast, tw * 0.09, tw * 0.09);
+        ctx.fill();
+        ctx.globalCompositeOperation = 'source-over';
+        ctx.fillStyle = rgba(tint(accent, WHITE, 0.5), alpha);
+        ellipse(tx, ty - mast, tw * 0.025, tw * 0.025);
+        ctx.fill();
+      }
+    }
+    if (age > 0.6 && g > 0.76 && !front && !leafy && flora.top !== 'antenna') {
       const tx = cx + (g2 - 0.5) * tw * 0.3;
       const ty = cy - h + (g - 0.8) * th * 0.5;
       if (flora.top === 'crystal') {
@@ -1758,21 +2009,45 @@ const draw = (now: number): void => {
     ctx.fillStyle = halo;
     ctx.fillRect(lampX - tw * 0.7, lampY - tw * 0.7, tw * 1.4, tw * 1.4);
 
-    for (const m of motes) {
-      m.z += m.v * dt;
-      if (m.z > 1) {
-        m.z = 0;
-        m.x = Math.random() * 9 - 4.5;
-        m.y = Math.random() * 9 - 4.5;
-      }
-      const near = Math.max(0, 1 - Math.hypot(m.x, m.y) / reach);
-      if (near <= 0) continue;
-      const mx = isoX(drawX + m.x, drawY + m.y) + Math.sin(now / 900 + m.s * 9) * tw * 0.08;
-      const my = isoY(drawX + m.x, drawY + m.y) - m.z * wh * 2.2;
-      ctx.fillStyle = `rgba(255,214,150,${near * Math.sin(m.z * Math.PI) * 0.7})`;
-      ellipse(mx, my, 1 + m.s * 1.2, 1 + m.s * 1.2);
-      ctx.fill();
+  }
+  for (const m of motes) {
+    m.z += m.v * dt * (look.mote === 'firefly' ? 0.35 : look.mote === 'pixel' ? 1.6 : 1);
+    if (m.z > 1) {
+      m.z = 0;
+      m.x = Math.random() * 9 - 4.5;
+      m.y = Math.random() * 9 - 4.5;
     }
+    const dist = Math.hypot(m.x, m.y);
+    const mx = isoX(drawX + m.x, drawY + m.y) + Math.sin(now / 900 + m.s * 9) * tw * 0.08;
+    const my = isoY(drawX + m.x, drawY + m.y) - m.z * wh * 2.2;
+    if (look.mote === 'firefly') {
+      // Fireflies glow on their own, so they show beyond the lantern too.
+      const blink = Math.max(0, Math.sin(now / (500 + m.s * 700) + m.s * 40));
+      const a = blink * Math.sin(m.z * Math.PI) * Math.max(0, 1 - dist / 6);
+      if (a <= 0.02) continue;
+      const fx = mx + Math.sin(now / 1300 + m.s * 20) * tw * 0.3;
+      ctx.fillStyle = `rgba(200,255,120,${a * 0.25})`;
+      ellipse(fx, my, 5 + m.s * 3, 5 + m.s * 3);
+      ctx.fill();
+      ctx.fillStyle = `rgba(230,255,170,${a})`;
+      ellipse(fx, my, 1.4 + m.s, 1.4 + m.s);
+      ctx.fill();
+      continue;
+    }
+    if (light <= 0) continue;
+    const near = Math.max(0, 1 - dist / reach);
+    if (near <= 0) continue;
+    if (look.mote === 'pixel') {
+      // Bits of data floating up, now and then glitching sideways.
+      const glitch = Math.sin(now / 90 + m.s * 50) > 0.97 ? tw * 0.1 : 0;
+      ctx.fillStyle = rgba(accentOf(regionOf(pos)), near * Math.sin(m.z * Math.PI) * 0.85);
+      const size = 1.5 + m.s * 2;
+      ctx.fillRect(Math.round(mx + glitch), Math.round(my), size, size);
+      continue;
+    }
+    ctx.fillStyle = `rgba(255,214,150,${near * Math.sin(m.z * Math.PI) * 0.7})`;
+    ellipse(mx, my, 1 + m.s * 1.2, 1 + m.s * 1.2);
+    ctx.fill();
   }
 
   // Sparks from freshly lit tiles and pickups.
@@ -1833,6 +2108,7 @@ const start = async (): Promise<void> => {
   try {
     const s = await call<SessionResponse>('/api/session');
     session = s;
+    applyTheme(themeOverride ?? s.theme);
     // Tiles known at load appear at once; only later discoveries fade in.
     absorbTiles(s.tiles, -10000);
     for (const i of s.trod) trod.add(i);

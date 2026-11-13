@@ -12,6 +12,7 @@ import {
   toIdx,
 } from '../../shared/cave.ts';
 import { deedsFor, rankFor } from '../../shared/lore.ts';
+import { THEMES, THEME_ORDER, regionInfo, themeFor } from '../../shared/themes.ts';
 import {
   BASE_LIGHT,
   DEED_SCORE,
@@ -28,6 +29,7 @@ import {
   getSession,
   getSummary,
   kindleSign,
+  postTitle,
   placeSign,
   refillLight,
   takeSteps,
@@ -292,7 +294,7 @@ test('lifetime tiles count across days and a result is shared once', async () =>
   const path = route(cave.floor, cave.entries[0] as number, cave.relics[0] as number, 0).slice(0, 8);
   await takeSteps(store, ada, path, MONDAY);
   const text = await claimShare(store, ada, MONDAY);
-  assert.match(text, /Day 1 · The Mouth/);
+  assert.match(text, new RegExp(`Day 1 · ${regionInfo(themeFor(caveDate(MONDAY).dayNum), 0).name}`));
   assert.match(text, /lit 8 tiles/);
   await assert.rejects(claimShare(store, ada, MONDAY), GameError);
   assert.equal((await getResult(store, ada, MONDAY)).shared, true);
@@ -329,5 +331,34 @@ test('a refill tops the lantern up without moving the explorer or touching score
   // Walking on still burns the refilled light.
   const more = route(cave.floor, walked.pos, cave.relics[0] as number, 0).slice(0, 2);
   const next = await takeSteps(store, ada, more, MONDAY);
-  assert.ok(next.light < QUIET_LIGHT || next.trodNew.length === 0);
+  const flasks = next.events.filter((e) => e.type === 'flask').length;
+  assert.equal(next.light, QUIET_LIGHT - next.trodNew.length + flasks * FLASK_LIGHT);
+});
+
+test('each day has one theme for everyone, and all three come up', async () => {
+  const seen = new Set<string>();
+  let repeats = 0;
+  for (let day = 20000; day < 20090; day++) {
+    const theme = themeFor(day);
+    assert.equal(theme, themeFor(day));
+    assert.ok(THEME_ORDER.includes(theme));
+    seen.add(theme);
+    if (theme === themeFor(day + 1)) repeats++;
+  }
+  assert.equal(seen.size, 3);
+  // Random-looking: not a fixed rotation, and not stuck on one theme.
+  assert.ok(repeats > 5 && repeats < 60);
+  for (const id of THEME_ORDER) assert.equal(THEMES[id].regions.length, REGION_COUNT);
+
+  const store = createMemoryStore();
+  const theme = themeFor(caveDate(MONDAY).dayNum);
+  assert.equal((await getSession(store, ada, MONDAY)).theme, theme);
+  const summary = await getSummary(store, ada, MONDAY);
+  assert.equal(summary.theme, theme);
+  assert.equal(summary.regionName, regionInfo(theme, 0).name);
+  assert.equal(postTitle(MONDAY), `Lantern · Day 1: ${regionInfo(theme, 0).name}`);
+  await takeSteps(store, ada, [], MONDAY);
+  const result = await getResult(store, ada, MONDAY);
+  assert.equal(result.todayRegion, regionInfo(theme, 0).name);
+  assert.equal(result.tomorrowRegion, regionInfo(themeFor(caveDate(MONDAY).dayNum + 1), 1).name);
 });

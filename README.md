@@ -33,9 +33,15 @@ A new region of the cave opens every day at 00:00 UTC. A new cave starts every M
 
 Not built yet: Snoovatars on the map, realtime updates, the Sunday recap post, and Journeys events.
 
+## Themes
+
+Each day the cave is dressed as one of three worlds, picked from the date so every explorer sees the same one: **The Cave** (crystals, pools, cave paintings), **The Night Forest** (trees, grass, ponds, fireflies) or **The Undercity** (neon server blocks, antennas, circuit trails, graffiti). The map and the rules never change; the look, the region names, the post title and the splash card do. Theme data lives in `src/shared/themes.ts`.
+
 ## Testing during the day
 
 Moderators of the subreddit can refill their lantern to keep testing: type `refill` on a keyboard, or tap the light counter five times quickly. Position, deeds and score are kept. The server checks moderator status, so for everyone else nothing happens. In the local preview every explorer counts as a moderator.
+
+To preview the other themes, type `biome` or tap the region name five times. This only changes your own screen, so anyone can use it.
 
 ## Project layout
 
@@ -44,6 +50,7 @@ Moderators of the subreddit can refill their lantern to keep testing: type `refi
 | `src/shared/cave.ts` | Cave generation, tile helpers, the weekly calendar |
 | `src/shared/api.ts` | Request and response types shared by client and server |
 | `src/shared/lore.ts` | Rank titles, daily deeds and sign phrases |
+| `src/shared/themes.ts` | The three themes, their region names and the daily pick |
 | `src/server/core/game.ts` | All game rules; talks to Redis through a small `Store` type |
 | `src/server/core/store.ts` | The `Store` type and an in-memory version for tests |
 | `src/server/core/post.ts` | Creates the daily post exactly once |

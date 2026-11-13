@@ -1,4 +1,5 @@
 import type { DeedId, DeedView, RankView } from './lore.ts';
+import type { ThemeId } from './themes.ts';
 
 export type Tiles = {
   floor: number[];
@@ -76,6 +77,8 @@ export type SessionResponse = {
   canSign: boolean;
   /** Who first lit the tile the player stands on, when it was someone else. */
   trailBy: string | null;
+  /** How the cave looks today. */
+  theme: ThemeId;
 };
 
 export type StepRequest = {
@@ -173,6 +176,7 @@ export type SummaryResponse = {
   rankTitle: string | null;
   relicFoundBy: string | null;
   deedsDone: number;
+  theme: ThemeId;
 };
 
 export type ErrorResponse = {

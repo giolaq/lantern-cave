@@ -1,6 +1,7 @@
 import { requestExpandedMode } from '@devvit/web/client';
 import type { SummaryResponse } from '../shared/api.ts';
 import { REGION_COUNT } from '../shared/cave.ts';
+import { THEMES } from '../shared/themes.ts';
 
 const el = (id: string): HTMLElement => {
   const node = document.getElementById(id);
@@ -17,7 +18,8 @@ const load = async (): Promise<void> => {
     const res = await fetch('/api/summary');
     if (!res.ok) return;
     const s = (await res.json()) as SummaryResponse;
-    el('kicker').textContent = `Day ${s.dayIdx + 1} of ${REGION_COUNT} · A cave we map together`;
+    el('kicker').textContent = `Day ${s.dayIdx + 1} of ${REGION_COUNT} · ${THEMES[s.theme].tagline}`;
+    document.body.dataset.theme = s.theme;
     el('title').textContent = s.regionName;
     el('blurb').textContent = s.regionBlurb;
     const pct = s.community.total > 0 ? Math.round((s.community.mapped / s.community.total) * 100) : 0;

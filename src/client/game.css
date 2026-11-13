@@ -62,6 +62,8 @@ body {
 }
 
 .region {
+  pointer-events: auto;
+  touch-action: manipulation;
   font-family: var(--serif);
   font-style: italic;
   font-size: 20px;
