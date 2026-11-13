@@ -1,8 +1,13 @@
 // Every sound is synthesised, so the game ships no audio files.
+// Each theme has its own kit: instruments and scale.
+
+import type { ThemeId } from '../shared/themes.ts';
 
 let ac: AudioContext | null = null;
 let master: GainNode | null = null;
 let muted = false;
+// Overall level. Sounds are mixed loud on purpose: a compressor at the end keeps peaks clean.
+const LEVEL = 1;
 try {
   muted = localStorage.getItem('lantern-muted') === '1';
 } catch {
@@ -25,8 +30,14 @@ export const unlockSound = (): void => {
       if (!Ctx) return;
       ac = new Ctx();
       master = ac.createGain();
-      master.gain.value = muted ? 0 : 0.5;
-      master.connect(ac.destination);
+      master.gain.value = muted ? 0 : LEVEL;
+      const limiter = ac.createDynamicsCompressor();
+      limiter.threshold.value = -10;
+      limiter.knee.value = 6;
+      limiter.ratio.value = 8;
+      limiter.attack.value = 0.003;
+      limiter.release.value = 0.15;
+      master.connect(limiter).connect(ac.destination);
     }
     if (ac.state !== 'running') {
       void ac.resume().catch(() => undefined);
@@ -45,15 +56,21 @@ export const unlockSound = (): void => {
 for (const type of ['touchend', 'click', 'pointerup', 'keydown'] as const) {
   window.addEventListener(type, unlockSound, { capture: true, passive: true });
 }
+// Pause audio while the game is in the background, and pick up again on return.
 document.addEventListener('visibilitychange', () => {
-  if (document.visibilityState === 'visible' && ac && ac.state !== 'running') void ac.resume().catch(() => undefined);
+  if (!ac) return;
+  if (document.visibilityState === 'visible') {
+    if (ac.state !== 'running') void ac.resume().catch(() => undefined);
+  } else if (ac.state === 'running') {
+    void ac.suspend().catch(() => undefined);
+  }
 });
 
 export const isMuted = (): boolean => muted;
 
 export const setMuted = (next: boolean): void => {
   muted = next;
-  if (ac && master) master.gain.setTargetAtTime(next ? 0 : 0.5, ac.currentTime, 0.02);
+  if (ac && master) master.gain.setTargetAtTime(next ? 0 : LEVEL, ac.currentTime, 0.02);
   try {
     localStorage.setItem('lantern-muted', next ? '1' : '0');
   } catch {
@@ -84,7 +101,13 @@ const tone = (
   osc.stop(at + length + 0.02);
 };
 
-const noise = (delay: number, length: number, volume: number, cutoff: number): void => {
+const noise = (
+  delay: number,
+  length: number,
+  volume: number,
+  cutoff: number,
+  type: BiquadFilterType = 'lowpass'
+): void => {
   if (!ac || !master || muted) return;
   const at = ac.currentTime + delay;
   const frames = Math.ceil(ac.sampleRate * length);
@@ -94,7 +117,7 @@ const noise = (delay: number, length: number, volume: number, cutoff: number): v
   const src = ac.createBufferSource();
   src.buffer = buffer;
   const filter = ac.createBiquadFilter();
-  filter.type = 'lowpass';
+  filter.type = type;
   filter.frequency.value = cutoff;
   const gain = ac.createGain();
   gain.gain.value = volume;
@@ -102,43 +125,169 @@ const noise = (delay: number, length: number, volume: number, cutoff: number): v
   src.start(at);
 };
 
-// A pentatonic scale, so tiles lit in a row always sound like a tune.
-const SCALE = [0, 2, 4, 7, 9, 12, 14, 16, 19, 21, 24];
-const note = (step: number): number => 392 * 2 ** ((SCALE[step % SCALE.length] as number) / 12);
+// Tiles lit in a row walk up a scale, so a walk always sounds like a tune.
+const scale = (root: number, steps: readonly number[]) => (n: number): number =>
+  root * 2 ** ((steps[n % steps.length] as number) / 12);
+const PENTATONIC = [0, 2, 4, 7, 9, 12, 14, 16, 19, 21, 24];
+const MINOR = [0, 3, 5, 7, 10, 12, 15, 17, 19, 22, 24];
+const semis = (root: number, s: number): number => root * 2 ** (s / 12);
+
+type Kit = {
+  /** A footstep on a trail someone already lit. */
+  step: (delay: number) => void;
+  /** A dark tile catching light; n is how many in a row, so the pitch climbs. */
+  lit: (n: number, delay: number) => void;
+  flask: () => void;
+  relic: () => void;
+  deed: () => void;
+  kindle: () => void;
+  sign: () => void;
+  /** The lantern running dry. */
+  out: () => void;
+};
+
+// The cave: stone footsteps, bell-like notes with an echo, dripping water.
+const caveNote = scale(392, PENTATONIC);
+const CAVE: Kit = {
+  step: (d) => {
+    noise(d, 0.08, 0.55, 700);
+    tone(110, d, 0.08, 0.18, 'sine', 70);
+  },
+  lit: (n, d) => {
+    noise(d, 0.06, 0.3, 900);
+    tone(caveNote(n), d, 0.38, 0.34, 'triangle');
+    tone(caveNote(n) * 2, d, 0.2, 0.1);
+    // The cave answers a moment later.
+    tone(caveNote(n), d + 0.19, 0.32, 0.09, 'triangle');
+  },
+  flask: () => {
+    [0, 4, 7, 12].forEach((s, n) => tone(semis(660, s), n * 0.07, 0.4, 0.3, 'triangle'));
+    noise(0, 0.25, 0.2, 3000);
+  },
+  relic: () => {
+    [0, 7, 12, 16, 19, 24].forEach((s, n) => {
+      tone(semis(294, s), n * 0.11, 1.5 - n * 0.1, 0.3, 'triangle');
+      tone(semis(588, s), n * 0.11 + 0.02, 0.9, 0.1);
+    });
+    tone(73, 0, 1.6, 0.45);
+  },
+  deed: () => {
+    tone(784, 0, 0.22, 0.3, 'triangle');
+    tone(1175, 0.12, 0.5, 0.3, 'triangle');
+  },
+  kindle: () => {
+    noise(0, 0.5, 0.5, 1400);
+    tone(220, 0, 0.5, 0.25, 'sine', 660);
+  },
+  sign: () => {
+    tone(160, 0, 0.12, 0.5, 'triangle', 90);
+    tone(140, 0.14, 0.14, 0.45, 'triangle', 80);
+  },
+  out: () => tone(330, 0, 0.9, 0.32, 'sine', 110),
+};
+
+// The forest: leaves underfoot, wooden marimba notes, birdsong.
+const forestNote = scale(330, PENTATONIC);
+const chirp = (d: number, from: number, to: number, volume = 0.22): void => tone(from, d, 0.09, volume, 'sine', to);
+const FOREST: Kit = {
+  step: (d) => {
+    noise(d, 0.07, 0.6, 2600, 'bandpass');
+    noise(d, 0.05, 0.3, 500);
+  },
+  lit: (n, d) => {
+    tone(forestNote(n), d, 0.32, 0.4);
+    // The mallet's knock on the wooden bar.
+    tone(forestNote(n) * 4, d, 0.04, 0.08);
+    noise(d, 0.04, 0.25, 2200, 'bandpass');
+  },
+  flask: () => {
+    // Bubbles rising in the oil.
+    [0, 0.08, 0.16, 0.22].forEach((t, n) => tone(260 + n * 90, t, 0.12, 0.3, 'sine', 700 + n * 160));
+  },
+  relic: () => {
+    [0, 4, 7, 12, 16].forEach((s, n) => tone(semis(262, s), n * 0.13, 1.6 - n * 0.12, 0.3));
+    tone(65, 0, 1.6, 0.4);
+    chirp(0.9, 2200, 3200);
+    chirp(1.02, 2600, 3600);
+    chirp(1.3, 2400, 3400);
+  },
+  deed: () => {
+    chirp(0, 2000, 3000, 0.28);
+    chirp(0.12, 2400, 3400, 0.28);
+  },
+  kindle: () => {
+    noise(0, 0.45, 0.45, 1800, 'bandpass');
+    tone(196, 0, 0.5, 0.25, 'sine', 392);
+  },
+  sign: () => {
+    tone(190, 0, 0.1, 0.5, 'triangle', 120);
+    tone(170, 0.13, 0.12, 0.45, 'triangle', 110);
+  },
+  out: () => {
+    tone(392, 0, 0.5, 0.25, 'sine', 196);
+    tone(294, 0.3, 0.8, 0.22, 'sine', 147);
+  },
+};
+
+// The undercity: clicky steps, chiptune arpeggios, synth sweeps.
+const neonNote = scale(220, MINOR);
+const NEON: Kit = {
+  step: (d) => {
+    tone(1800, d, 0.025, 0.12, 'square');
+    noise(d, 0.04, 0.3, 6000, 'highpass');
+  },
+  lit: (n, d) => {
+    tone(neonNote(n), d, 0.16, 0.16, 'square');
+    tone(neonNote(n) / 2, d, 0.22, 0.12, 'sawtooth');
+    tone(neonNote(n) * 2, d + 0.06, 0.08, 0.06, 'square');
+  },
+  flask: () => {
+    [0, 3, 7, 12, 15, 19, 24, 27].forEach((s, n) => tone(semis(440, s), n * 0.035, 0.09, 0.21, 'square'));
+  },
+  relic: () => {
+    [0, 3, 7, 10, 12].forEach((s) => tone(semis(220, s), 0, 1.4, 0.12, 'sawtooth'));
+    [0, 7, 12, 19, 24].forEach((s, n) => tone(semis(880, s), 0.1 + n * 0.07, 0.12, 0.1, 'square'));
+    tone(55, 0, 1.6, 0.5, 'sine');
+    tone(200, 0, 0.6, 0.12, 'sawtooth', 1600);
+  },
+  deed: () => {
+    tone(1320, 0, 0.08, 0.16, 'square');
+    tone(1760, 0.1, 0.16, 0.16, 'square');
+  },
+  kindle: () => tone(110, 0, 0.5, 0.18, 'sawtooth', 880),
+  sign: () => tone(600, 0, 0.12, 0.2, 'square', 300),
+  out: () => tone(440, 0, 0.9, 0.18, 'square', 40),
+};
+
+const KITS: Record<ThemeId, Kit> = { cave: CAVE, forest: FOREST, neon: NEON };
+let soundTheme: ThemeId = 'cave';
+const kit = (): Kit => KITS[soundTheme];
+
+/** Switches sound kit along with the look. */
+export const setSoundTheme = (id: ThemeId): void => {
+  soundTheme = id;
+};
 
 export const sfx = {
-  /** A footstep on a trail someone already lit. */
-  step: (): void => noise(0, 0.07, 0.16, 520),
-  /** A dark tile catching light; n is how many in a row, so the pitch climbs. */
-  lit: (n: number): void => {
-    noise(0, 0.06, 0.12, 700);
-    tone(note(n), 0, 0.32, 0.11, 'triangle');
-    tone(note(n) * 2, 0, 0.18, 0.03);
-  },
-  flask: (): void => {
-    [0, 4, 7, 12].forEach((semi, n) => tone(660 * 2 ** (semi / 12), n * 0.07, 0.35, 0.1, 'triangle'));
-    noise(0, 0.25, 0.08, 3000);
-  },
-  relic: (): void => {
-    [0, 7, 12, 16, 19, 24].forEach((semi, n) => {
-      tone(294 * 2 ** (semi / 12), n * 0.11, 1.5 - n * 0.1, 0.11, 'triangle');
-      tone(588 * 2 ** (semi / 12), n * 0.11 + 0.02, 0.9, 0.035);
+  step: (delay = 0): void => kit().step(delay),
+  lit: (n: number, delay = 0): void => kit().lit(n, delay),
+  /**
+   * Every footstep of a walk, scheduled on the audio clock up front, so the
+   * rhythm holds even when the browser slows drawing down.
+   */
+  walk: (dark: readonly boolean[], stepMs: number): void => {
+    let lit = 0;
+    dark.forEach((isDark, n) => {
+      const delay = (n * stepMs) / 1000;
+      if (isDark) kit().lit(lit++, delay);
+      else kit().step(delay);
     });
-    tone(73, 0, 1.6, 0.16);
   },
-  deed: (): void => {
-    tone(784, 0, 0.2, 0.1, 'triangle');
-    tone(1175, 0.12, 0.45, 0.1, 'triangle');
-  },
-  kindle: (): void => {
-    noise(0, 0.5, 0.2, 1400);
-    tone(220, 0, 0.5, 0.08, 'sine', 660);
-  },
-  sign: (): void => {
-    tone(160, 0, 0.12, 0.2, 'triangle', 90);
-    tone(140, 0.14, 0.14, 0.18, 'triangle', 80);
-  },
-  /** The lantern running dry. */
-  out: (): void => tone(330, 0, 0.9, 0.1, 'sine', 110),
-  tap: (): void => tone(880, 0, 0.05, 0.03),
+  flask: (): void => kit().flask(),
+  relic: (): void => kit().relic(),
+  deed: (): void => kit().deed(),
+  kindle: (): void => kit().kindle(),
+  sign: (): void => kit().sign(),
+  out: (): void => kit().out(),
+  tap: (): void => tone(880, 0, 0.05, 0.1),
 };

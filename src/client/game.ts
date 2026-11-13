@@ -17,7 +17,7 @@ import type {
 import { CAVE_H, CAVE_W, REGION_COUNT, REGION_H, idxX, idxY, regionOf, toIdx } from '../shared/cave.ts';
 import { THEMES, THEME_ORDER, type ThemeId, regionInfo } from '../shared/themes.ts';
 import { DEED_LABELS, type DeedView, SIGN_PHRASES } from '../shared/lore.ts';
-import { isMuted, setMuted, sfx, unlockSound } from './sound.ts';
+import { isMuted, setMuted, setSoundTheme, sfx, unlockSound } from './sound.ts';
 
 // ---- Elements ---------------------------------------------------------------
 
@@ -81,7 +81,7 @@ let drawX = 0;
 let drawY = 0;
 let camX = 0;
 let camY = 0;
-let walk: { path: number[]; from: number; startedAt: number; heard: number; lit: number } | null = null;
+let walk: { path: number[]; from: number; startedAt: number } | null = null;
 let hover: { target: number; path: number[]; cost: number } | null = null;
 
 // Isometric diamond width and height, wall height, and how far the view sits below centre.
@@ -373,7 +373,11 @@ const walkTo = async (target: number): Promise<void> => {
   hover = null;
   deedListEl.hidden = true;
   refreshHud();
-  walk = { path, from: pos, startedAt: performance.now(), heard: -1, lit: 0 };
+  walk = { path, from: pos, startedAt: performance.now() };
+  sfx.walk(
+    path.map((step) => !trod.has(step)),
+    STEP_MS
+  );
   const request = call<StepResponse>('/api/step', { path });
   const walked = new Promise<void>((resolve) => window.setTimeout(resolve, path.length * STEP_MS));
 
@@ -995,6 +999,7 @@ const applyTheme = (id: ThemeId): void => {
   FLORA = look.flora;
   TRAIL = look.trail;
   document.body.dataset.theme = id;
+  setSoundTheme(id);
   const kicker = document.getElementById('help-kicker');
   if (kicker) kicker.textContent = THEMES[id].tagline;
 };
@@ -1039,11 +1044,6 @@ const draw = (now: number): void => {
     const t = (now - walk.startedAt) / STEP_MS;
     const n = Math.min(walk.path.length - 1, Math.floor(t));
     const frac = Math.min(1, t - n);
-    if (n > walk.heard) {
-      walk.heard = n;
-      if (trod.has(walk.path[n] as number)) sfx.step();
-      else sfx.lit(walk.lit++);
-    }
     const a = n === 0 ? walk.from : (walk.path[n - 1] as number);
     const b = walk.path[n] as number;
     drawX = idxX(a) + (idxX(b) - idxX(a)) * frac;
