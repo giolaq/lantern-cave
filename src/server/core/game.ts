@@ -1,0 +1,738 @@
+import type {
+  Community,
+  GameEvent,
+  Hint,
+  KindleResponse,
+  RefillResponse,
+  LeaderRow,
+  OtherView,
+  RelicView,
+  ResultResponse,
+  SessionResponse,
+  SignResponse,
+  SignView,
+  StepResponse,
+  SummaryResponse,
+  Tiles,
+} from '../../shared/api.ts';
+import {
+  type Cave,
+  type CaveDate,
+  REGIONS,
+  REGION_COUNT,
+  REGION_H,
+  caveDate,
+  generateCave,
+  idxX,
+  idxY,
+  isAdjacent,
+  regionOf,
+  ringAround,
+} from '../../shared/cave.ts';
+import {
+  DEED_LABELS,
+  DEED_TILES,
+  type DeedId,
+  type DeedView,
+  SIGN_PHRASES,
+  deedsFor,
+  rankFor,
+} from '../../shared/lore.ts';
+import type { Store } from './store.ts';
+
+export const BASE_LIGHT = 30;
+/** Quiet subreddits get more light so one explorer can still make progress. */
+export const QUIET_LIGHT = 60;
+export const QUIET_THRESHOLD = 10;
+export const FLASK_LIGHT = 5;
+export const RELIC_SCORE = 10;
+export const DEED_SCORE = 5;
+/** Kindling a sign warms both sides: score for its author, light for the reader. */
+export const KINDLE_SCORE = 2;
+export const KINDLE_LIGHT = 1;
+const MAX_OTHERS = 12;
+
+/** A rule the player ran into. The message is safe to show them. */
+export class GameError extends Error {}
+const MAX_PATH = 400;
+
+export type Player = {
+  /** Stable Reddit user id, or null when logged out. */
+  id: string | null;
+  name: string;
+};
+
+const caves = new Map<number, Cave>();
+
+/**
+ * The cave for an expedition. Its seed is a random value kept in Redis, so
+ * nobody can rebuild the map from the public source code.
+ */
+export const caveOf = async (store: Store, week: number): Promise<Cave> => {
+  const cached = caves.get(week);
+  if (cached) {
+    const seed = await store.hGet('seeds', String(week));
+    if (seed === cached.seed) return cached;
+  }
+  await store.hSetNX('seeds', String(week), crypto.randomUUID());
+  const seed = (await store.hGet('seeds', String(week))) ?? `fallback-${week}`;
+  const cave = generateCave(seed);
+  caves.set(week, cave);
+  // Only this week is ever needed; keep the cache tiny.
+  if (caves.size > 3) caves.delete(caves.keys().next().value as number);
+  return cave;
+};
+
+const keys = {
+  trod: (week: number) => `w:${week}:trod`,
+  fresh: (week: number, day: number) => `w:${week}:d:${day}:fresh`,
+  relics: (week: number) => `w:${week}:relics`,
+  leaders: (week: number) => `w:${week}:leaders`,
+  names: () => `names`,
+  explorers: (day: number) => `d:${day}:explorers`,
+  player: (day: number, id: string) => `d:${day}:p:${id}`,
+  streak: (id: string) => `streak:${id}`,
+  life: (id: string) => `life:${id}`,
+  signs: (week: number) => `w:${week}:signs`,
+  kindles: (week: number) => `w:${week}:kindles`,
+  kindled: (week: number) => `w:${week}:kindled`,
+};
+
+type DayState = {
+  pos: number;
+  light: number;
+  maxLight: number;
+  tiles: number;
+  flasks: number[];
+  relic: boolean;
+  done: boolean;
+  started: boolean;
+  /** Deeds already rewarded today. */
+  deeds: DeedId[];
+  /** True once today's sign is placed. */
+  sign: boolean;
+  shared: boolean;
+};
+
+const parseList = (s: string | undefined): number[] =>
+  s ? s.split(',').filter(Boolean).map(Number) : [];
+
+const maxLightFor = async (store: Store, date: CaveDate): Promise<number> => {
+  const yesterday = await store.zCard(keys.explorers(date.dayNum - 1));
+  return yesterday < QUIET_THRESHOLD ? QUIET_LIGHT : BASE_LIGHT;
+};
+
+const loadDay = async (
+  store: Store,
+  cave: Cave,
+  date: CaveDate,
+  id: string | null
+): Promise<DayState> => {
+  const raw = id ? await store.hGetAll(keys.player(date.dayNum, id)) : {};
+  const fallbackPos = cave.entries[date.dayIdx] as number;
+  if (raw.maxLight === undefined) {
+    const maxLight = await maxLightFor(store, date);
+    return {
+      pos: fallbackPos,
+      light: maxLight,
+      maxLight,
+      tiles: 0,
+      flasks: [],
+      relic: false,
+      done: false,
+      started: false,
+      deeds: [],
+      sign: false,
+      shared: false,
+    };
+  }
+  return {
+    pos: Number(raw.pos ?? fallbackPos),
+    light: Number(raw.light ?? 0),
+    maxLight: Number(raw.maxLight),
+    tiles: Number(raw.tiles ?? 0),
+    flasks: parseList(raw.flasks),
+    relic: raw.relic === '1',
+    done: raw.done === '1',
+    started: true,
+    deeds: (raw.deeds ?? '').split(',').filter(Boolean) as DeedId[],
+    sign: raw.sign === '1',
+    shared: raw.shared === '1',
+  };
+};
+
+const saveDay = async (store: Store, date: CaveDate, id: string, s: DayState): Promise<void> => {
+  await store.hSet(keys.player(date.dayNum, id), {
+    pos: String(s.pos),
+    light: String(s.light),
+    maxLight: String(s.maxLight),
+    tiles: String(s.tiles),
+    flasks: s.flasks.join(','),
+    relic: s.relic ? '1' : '0',
+    done: s.done ? '1' : '0',
+    deeds: s.deeds.join(','),
+    sign: s.sign ? '1' : '0',
+    shared: s.shared ? '1' : '0',
+  });
+};
+
+const deedViews = (date: CaveDate, s: DayState): DeedView[] =>
+  deedsFor(date.dayNum, date.dayIdx === REGION_COUNT - 1).map((id) => ({
+    id,
+    label: DEED_LABELS[id],
+    done: s.deeds.includes(id),
+  }));
+
+/** Marks any deed that has just been met and returns the score it earned. */
+const settleDeeds = (date: CaveDate, s: DayState, events: GameEvent[]): number => {
+  const met: Record<DeedId, boolean> = {
+    relic: s.relic,
+    tiles: s.tiles >= DEED_TILES,
+    flask: s.flasks.length > 0,
+    depth: idxY(s.pos) === (date.dayIdx + 1) * REGION_H - 1,
+    sign: s.sign,
+  };
+  let score = 0;
+  for (const id of deedsFor(date.dayNum, date.dayIdx === REGION_COUNT - 1)) {
+    if (!met[id] || s.deeds.includes(id)) continue;
+    s.deeds.push(id);
+    score += DEED_SCORE;
+    events.push({ type: 'deed', id, score: DEED_SCORE });
+  }
+  return score;
+};
+
+const parseSign = (raw: string): { phrase: number; by: string; id: string } => {
+  const [phrase, id, ...name] = raw.split('|');
+  return { phrase: Number(phrase), id: id ?? '', by: name.join('|') };
+};
+
+const visibleSigns = async (
+  store: Store,
+  date: CaveDate,
+  seen: Set<number>,
+  id: string | null
+): Promise<SignView[]> => {
+  const all = await store.hGetAll(keys.signs(date.week));
+  const visible = Object.keys(all)
+    .map(Number)
+    .filter((i) => seen.has(i) && isOpen(i, date));
+  if (visible.length === 0) return [];
+  const fields = visible.map(String);
+  const [counts, mineKindled] = await Promise.all([
+    store.hMGet(keys.kindles(date.week), fields),
+    id
+      ? store.hMGet(
+          keys.kindled(date.week),
+          fields.map((f) => `${f}:${id}`)
+        )
+      : Promise.resolve(fields.map(() => null)),
+  ]);
+  return visible.map((idx, n) => {
+    const sign = parseSign(all[String(idx)] as string);
+    return {
+      idx,
+      phrase: sign.phrase,
+      by: sign.by,
+      kindles: Number(counts[n] ?? 0),
+      mine: sign.id === id,
+      kindled: mineKindled[n] !== null,
+    };
+  });
+};
+
+/** Where today's other explorers stopped, if the player can see that far. */
+const othersFor = async (
+  store: Store,
+  date: CaveDate,
+  seen: Set<number>,
+  id: string | null
+): Promise<OtherView[]> => {
+  const recent = await store.zRange(keys.explorers(date.dayNum), 0, MAX_OTHERS, {
+    reverse: true,
+    by: 'rank',
+  });
+  const ids = recent.map((m) => m.member).filter((m) => m !== id);
+  if (ids.length === 0) return [];
+  const [names, positions] = await Promise.all([
+    store.hMGet(keys.names(), ids),
+    Promise.all(ids.map((m) => store.hGet(keys.player(date.dayNum, m), 'pos'))),
+  ]);
+  const out: OtherView[] = [];
+  ids.forEach((_, n) => {
+    const pos = positions[n];
+    if (pos === undefined || !seen.has(Number(pos))) return;
+    out.push({ name: names[n] ?? 'someone', pos: Number(pos) });
+  });
+  return out;
+};
+
+const trailOwner = (name: string | null | undefined, player: Player): string | null =>
+  name && name !== player.name ? name : null;
+
+const isOpen = (idx: number, date: CaveDate): boolean => regionOf(idx) <= date.dayIdx;
+
+/** Splits revealed tiles into floor and rock, hiding anything in a region that is still closed. */
+const classify = (cave: Cave, date: CaveDate, indices: Iterable<number>): Tiles => {
+  const tiles: Tiles = { floor: [], wall: [] };
+  for (const i of indices) {
+    if (!isOpen(i, date)) continue;
+    (cave.floor[i] === 1 ? tiles.floor : tiles.wall).push(i);
+  }
+  return tiles;
+};
+
+const revealAround = (indices: Iterable<number>): Set<number> => {
+  const seen = new Set<number>();
+  for (const i of indices) for (const r of ringAround(i)) seen.add(r);
+  return seen;
+};
+
+const hintFor = (cave: Cave, date: CaveDate, s: DayState): Hint => {
+  if (s.relic) return { dir: null, near: false };
+  const relic = cave.relics[date.dayIdx] as number;
+  const dx = idxX(relic) - idxX(s.pos);
+  const dy = idxY(relic) - idxY(s.pos);
+  if (dx === 0 && dy === 0) return { dir: null, near: true };
+  const eighth = Math.round(Math.atan2(dy, dx) / (Math.PI / 4));
+  return { dir: (eighth + 8) % 8, near: Math.abs(dx) + Math.abs(dy) <= 6 };
+};
+
+const visibleItems = async (
+  store: Store,
+  cave: Cave,
+  date: CaveDate,
+  seen: Set<number>,
+  s: DayState
+): Promise<{ flasks: number[]; relics: RelicView[] }> => {
+  const flasks: number[] = [];
+  const relics: RelicView[] = [];
+  const found = await store.hGetAll(keys.relics(date.week));
+  for (let r = 0; r <= date.dayIdx; r++) {
+    for (const f of cave.flasks[r] as number[]) {
+      if (seen.has(f) && !s.flasks.includes(f)) flasks.push(f);
+    }
+    const relic = cave.relics[r] as number;
+    if (seen.has(relic)) relics.push({ idx: relic, region: r, foundBy: found[String(r)] ?? null });
+  }
+  return { flasks, relics };
+};
+
+const communityFor = async (store: Store, cave: Cave, date: CaveDate): Promise<Community> => {
+  let total = 0;
+  for (let r = 0; r <= date.dayIdx; r++) total += cave.floorCounts[r] as number;
+  const [mapped, explorersToday] = await Promise.all([
+    store.hLen(keys.trod(date.week)),
+    store.zCard(keys.explorers(date.dayNum)),
+  ]);
+  return { mapped: Math.min(mapped, total), total, explorersToday };
+};
+
+const streakFor = async (
+  store: Store,
+  date: CaveDate,
+  id: string | null
+): Promise<{ streak: number; best: number }> => {
+  if (!id) return { streak: 0, best: 0 };
+  const raw = await store.hGetAll(keys.streak(id));
+  const last = Number(raw.last ?? -10);
+  const count = Number(raw.count ?? 0);
+  // A streak is still alive if the last descent was today or yesterday.
+  const alive = date.dayNum - last <= 1;
+  return { streak: alive ? count : 0, best: Number(raw.best ?? 0) };
+};
+
+const markPlayed = async (
+  store: Store,
+  date: CaveDate,
+  player: Player & { id: string },
+  nowMs: number
+): Promise<void> => {
+  const raw = await store.hGetAll(keys.streak(player.id));
+  const last = Number(raw.last ?? -10);
+  if (last === date.dayNum) return;
+  const count = last === date.dayNum - 1 ? Number(raw.count ?? 0) + 1 : 1;
+  const best = Math.max(count, Number(raw.best ?? 0));
+  await Promise.all([
+    store.hSet(keys.streak(player.id), {
+      last: String(date.dayNum),
+      count: String(count),
+      best: String(best),
+    }),
+    store.zAdd(keys.explorers(date.dayNum), { member: player.id, score: nowMs }),
+    store.hSet(keys.names(), { [player.id]: player.name }),
+  ]);
+};
+
+export const getSession = async (
+  store: Store,
+  player: Player,
+  nowMs: number
+): Promise<SessionResponse> => {
+  const date = caveDate(nowMs);
+  const cave = await caveOf(store, date.week);
+  const s = await loadDay(store, cave, date, player.id);
+
+  const [trodRaw, freshRaw, community, streak] = await Promise.all([
+    store.hGetAll(keys.trod(date.week)),
+    store.hGetAll(keys.fresh(date.week, date.dayNum)),
+    communityFor(store, cave, date),
+    streakFor(store, date, player.id),
+  ]);
+  const trod = Object.keys(trodRaw).map(Number);
+  const seen = revealAround([...trod, s.pos]);
+  const [items, signs, others] = await Promise.all([
+    visibleItems(store, cave, date, seen, s),
+    visibleSigns(store, date, seen, player.id),
+    othersFor(store, date, seen, player.id),
+  ]);
+
+  return {
+    type: 'session',
+    username: player.name,
+    loggedIn: player.id !== null,
+    week: date.week,
+    dayIdx: date.dayIdx,
+    msToReset: date.msToReset,
+    pos: s.pos,
+    light: s.light,
+    maxLight: s.maxLight,
+    firstVisit: !s.started,
+    done: s.done,
+    tiles: classify(cave, date, seen),
+    trod,
+    fresh: Object.keys(freshRaw).map(Number),
+    flasks: items.flasks,
+    relics: items.relics,
+    hint: hintFor(cave, date, s),
+    community,
+    streak: streak.streak,
+    signs,
+    others,
+    deeds: deedViews(date, s),
+    canSign: !s.sign,
+    trailBy: trailOwner(trodRaw[String(s.pos)], player),
+  };
+};
+
+export const takeSteps = async (
+  store: Store,
+  player: Player & { id: string },
+  path: number[],
+  nowMs: number
+): Promise<StepResponse> => {
+  const date = caveDate(nowMs);
+  const cave = await caveOf(store, date.week);
+  const s = await loadDay(store, cave, date, player.id);
+  const events: GameEvent[] = [];
+  const trodNew: number[] = [];
+  let stopped = false;
+  let scoreGain = 0;
+  let trailBy: string | null = null;
+
+  const steps = path.slice(0, MAX_PATH);
+  const already = steps.length > 0 ? await store.hMGet(keys.trod(date.week), steps.map(String)) : [];
+
+  for (let n = 0; n < steps.length; n++) {
+    const next = steps[n] as number;
+    const legal =
+      Number.isInteger(next) &&
+      next >= 0 &&
+      next < cave.floor.length &&
+      cave.floor[next] === 1 &&
+      isOpen(next, date) &&
+      isAdjacent(s.pos, next);
+    if (!legal) {
+      stopped = true;
+      break;
+    }
+
+    const walkedBefore = already[n] !== null || trodNew.includes(next);
+    if (!walkedBefore) {
+      if (s.light <= 0) {
+        stopped = true;
+        break;
+      }
+      // hSetNX decides who was first if two explorers step here at once.
+      const first = await store.hSetNX(keys.trod(date.week), String(next), player.name);
+      if (first === 1) {
+        s.light -= 1;
+        s.tiles += 1;
+        scoreGain += 1;
+        trodNew.push(next);
+      }
+    }
+    s.pos = next;
+    trailBy = walkedBefore ? trailOwner(already[n], player) : null;
+
+    const region = regionOf(next);
+    if ((cave.flasks[region] as number[]).includes(next) && !s.flasks.includes(next)) {
+      s.flasks.push(next);
+      s.light += FLASK_LIGHT;
+      events.push({ type: 'flask', idx: next, light: FLASK_LIGHT });
+    }
+    if (cave.relics[region] === next) {
+      const first = await store.hSetNX(keys.relics(date.week), String(region), player.name);
+      if (region === date.dayIdx && !s.relic) {
+        s.relic = true;
+        scoreGain += RELIC_SCORE;
+        events.push({ type: 'relic', region, first: first === 1 });
+      } else if (first === 1) {
+        scoreGain += RELIC_SCORE;
+        events.push({ type: 'relic', region, first: true });
+      }
+    }
+  }
+
+  scoreGain += settleDeeds(date, s, events);
+
+  const writes: Promise<unknown>[] = [saveDay(store, date, player.id, s), markPlayed(store, date, player, nowMs)];
+  if (trodNew.length > 0) writes.push(store.hIncrBy(keys.life(player.id), 'tiles', trodNew.length));
+  if (scoreGain > 0) writes.push(store.zIncrBy(keys.leaders(date.week), player.id, scoreGain));
+  if (trodNew.length > 0) {
+    writes.push(
+      store.hSet(
+        keys.fresh(date.week, date.dayNum),
+        Object.fromEntries(trodNew.map((i) => [String(i), '1']))
+      )
+    );
+  }
+  await Promise.all(writes);
+
+  const seen = revealAround([...trodNew, s.pos]);
+  const [items, signs] = await Promise.all([
+    visibleItems(store, cave, date, seen, s),
+    visibleSigns(store, date, seen, player.id),
+  ]);
+  return {
+    type: 'step',
+    pos: s.pos,
+    light: s.light,
+    tiles: classify(cave, date, seen),
+    trodNew,
+    flasks: items.flasks,
+    relics: items.relics,
+    events,
+    hint: hintFor(cave, date, s),
+    stopped,
+    signs,
+    deeds: deedViews(date, s),
+    trailBy,
+  };
+};
+
+/**
+ * Testing aid: fills the lantern back up and reopens the day, keeping position,
+ * deeds and score. Callers must check the player is a moderator first.
+ */
+export const refillLight = async (
+  store: Store,
+  player: Player & { id: string },
+  nowMs: number
+): Promise<RefillResponse> => {
+  const date = caveDate(nowMs);
+  const cave = await caveOf(store, date.week);
+  const s = await loadDay(store, cave, date, player.id);
+  s.light = Math.max(s.light, s.maxLight);
+  s.done = false;
+  await saveDay(store, date, player.id, s);
+  return { type: 'refill', light: s.light, maxLight: s.maxLight };
+};
+
+/** Plants today's sign on the tile the player stands on. One a day, one per tile. */
+export const placeSign = async (
+  store: Store,
+  player: Player & { id: string },
+  phrase: number,
+  nowMs: number
+): Promise<SignResponse> => {
+  if (!Number.isInteger(phrase) || phrase < 0 || phrase >= SIGN_PHRASES.length) {
+    throw new GameError('That sign is not in the book.');
+  }
+  const date = caveDate(nowMs);
+  const cave = await caveOf(store, date.week);
+  const s = await loadDay(store, cave, date, player.id);
+  if (s.sign) throw new GameError('You have already left a sign today.');
+  const placed = await store.hSetNX(
+    keys.signs(date.week),
+    String(s.pos),
+    `${phrase}|${player.id}|${player.name}`
+  );
+  if (placed !== 1) throw new GameError('There is already a sign here. Try another tile.');
+
+  s.sign = true;
+  const events: GameEvent[] = [];
+  const scoreGain = settleDeeds(date, s, events);
+  const writes: Promise<unknown>[] = [saveDay(store, date, player.id, s), markPlayed(store, date, player, nowMs)];
+  if (scoreGain > 0) writes.push(store.zIncrBy(keys.leaders(date.week), player.id, scoreGain));
+  await Promise.all(writes);
+  return {
+    type: 'sign',
+    sign: { idx: s.pos, phrase, by: player.name, kindles: 0, mine: true, kindled: false },
+    deeds: deedViews(date, s),
+    events,
+  };
+};
+
+/** Thanks a sign's author. Works once per sign, from the sign's tile or the one next to it. */
+export const kindleSign = async (
+  store: Store,
+  player: Player & { id: string },
+  idx: number,
+  nowMs: number
+): Promise<KindleResponse> => {
+  const date = caveDate(nowMs);
+  const cave = await caveOf(store, date.week);
+  const raw = Number.isInteger(idx) ? await store.hGet(keys.signs(date.week), String(idx)) : undefined;
+  if (raw === undefined) throw new GameError('There is no sign there.');
+  const sign = parseSign(raw);
+  if (sign.id === player.id) throw new GameError('That is your own sign.');
+  const s = await loadDay(store, cave, date, player.id);
+  if (s.pos !== idx && !isAdjacent(s.pos, idx)) throw new GameError('Walk up to the sign first.');
+  const first = await store.hSetNX(keys.kindled(date.week), `${idx}:${player.id}`, '1');
+  if (first !== 1) throw new GameError('You have already kindled this sign.');
+
+  s.light += KINDLE_LIGHT;
+  const [kindles] = await Promise.all([
+    store.hIncrBy(keys.kindles(date.week), String(idx), 1),
+    store.zIncrBy(keys.leaders(date.week), sign.id, KINDLE_SCORE),
+    saveDay(store, date, player.id, s),
+    markPlayed(store, date, player, nowMs),
+  ]);
+  return { type: 'kindle', idx, kindles, light: s.light };
+};
+
+export const getResult = async (
+  store: Store,
+  player: Player & { id: string },
+  nowMs: number
+): Promise<ResultResponse> => {
+  const date = caveDate(nowMs);
+  const cave = await caveOf(store, date.week);
+  const s = await loadDay(store, cave, date, player.id);
+  if (s.started && !s.done) {
+    s.done = true;
+    await saveDay(store, date, player.id, s);
+  }
+
+  const leadersKey = keys.leaders(date.week);
+  const [score, rankAsc, explorers, top, names, community, streak, relicFoundBy, lifeTiles] = await Promise.all([
+    store.zScore(leadersKey, player.id),
+    store.zRank(leadersKey, player.id),
+    store.zCard(leadersKey),
+    store.zRange(leadersKey, 0, 4, { reverse: true, by: 'rank' }),
+    store.hGetAll(keys.names()),
+    communityFor(store, cave, date),
+    streakFor(store, date, player.id),
+    store.hGet(keys.relics(date.week), String(date.dayIdx)),
+    store.hGet(keys.life(player.id), 'tiles'),
+  ]);
+  const leaders: LeaderRow[] = top.map((m) => ({
+    name: names[m.member] ?? 'someone',
+    score: m.score,
+  }));
+
+  return {
+    type: 'result',
+    tilesToday: s.tiles,
+    score: score ?? 0,
+    rank: rankAsc === undefined ? 0 : explorers - rankAsc,
+    explorers,
+    streak: streak.streak,
+    bestStreak: streak.best,
+    relicToday: s.relic,
+    relicFoundBy: relicFoundBy ?? null,
+    community,
+    leaders,
+    todayRegion: (REGIONS[date.dayIdx] as (typeof REGIONS)[number]).name,
+    tomorrowRegion: date.dayIdx + 1 < REGION_COUNT ? (REGIONS[date.dayIdx + 1]?.name ?? null) : null,
+    msToReset: date.msToReset,
+    deeds: deedViews(date, s),
+    title: rankFor(Number(lifeTiles ?? 0)),
+    shared: s.shared,
+  };
+};
+
+/** The comment a player posts to show their day. Plain text, no spoilers about where things are. */
+export const shareText = (r: ResultResponse, dayIdx: number): string => {
+  const done = r.deeds.filter((d) => d.done).length;
+  const parts = [
+    `lit ${r.tilesToday} ${r.tilesToday === 1 ? 'tile' : 'tiles'}`,
+    r.relicToday ? 'found the relic' : 'no relic yet',
+    `${done}/${r.deeds.length} deeds`,
+  ];
+  if (r.streak > 1) parts.push(`${r.streak}-day streak`);
+  return `🏮 **Day ${dayIdx + 1} · ${r.todayRegion}**: ${parts.join(' · ')}. ${r.title.title}, ${r.title.tiles} tiles all-time.`;
+};
+
+/** Claims today's one share and returns the comment to post. */
+export const claimShare = async (
+  store: Store,
+  player: Player & { id: string },
+  nowMs: number
+): Promise<string> => {
+  const date = caveDate(nowMs);
+  const cave = await caveOf(store, date.week);
+  const s = await loadDay(store, cave, date, player.id);
+  if (!s.started) throw new GameError('Explore a little first.');
+  if (s.shared) throw new GameError('You have already posted today’s result.');
+  s.shared = true;
+  await saveDay(store, date, player.id, s);
+  return shareText(await getResult(store, player, nowMs), date.dayIdx);
+};
+
+/** Gives the share back when the comment could not be posted. */
+export const releaseShare = async (
+  store: Store,
+  player: Player & { id: string },
+  nowMs: number
+): Promise<void> => {
+  const date = caveDate(nowMs);
+  await store.hSet(keys.player(date.dayNum, player.id), { shared: '0' });
+};
+
+/** True the first time a player holds a rank, so their flair is only written when it changes. */
+export const claimFlair = async (store: Store, id: string, title: string): Promise<boolean> => {
+  const current = await store.hGet(keys.life(id), 'flair');
+  if (current === title) return false;
+  await store.hSet(keys.life(id), { flair: title });
+  return true;
+};
+
+export const getSummary = async (
+  store: Store,
+  player: Player,
+  nowMs: number
+): Promise<SummaryResponse> => {
+  const date = caveDate(nowMs);
+  const cave = await caveOf(store, date.week);
+  const region = REGIONS[date.dayIdx] as (typeof REGIONS)[number];
+  const [community, streak, s, relicFoundBy, lifeTiles] = await Promise.all([
+    communityFor(store, cave, date),
+    streakFor(store, date, player.id),
+    loadDay(store, cave, date, player.id),
+    store.hGet(keys.relics(date.week), String(date.dayIdx)),
+    player.id ? store.hGet(keys.life(player.id), 'tiles') : Promise.resolve(undefined),
+  ]);
+  return {
+    type: 'summary',
+    week: date.week,
+    dayIdx: date.dayIdx,
+    regionName: region.name,
+    regionBlurb: region.blurb,
+    community,
+    light: player.id ? s.light : null,
+    streak: streak.streak,
+    msToReset: date.msToReset,
+    rankTitle: player.id ? rankFor(Number(lifeTiles ?? 0)).title : null,
+    relicFoundBy: relicFoundBy ?? null,
+    deedsDone: s.deeds.length,
+  };
+};
+
+/** Title for the day's post, e.g. "Lantern · Day 3: The Flooded Gallery". */
+export const postTitle = (nowMs: number): string => {
+  const date = caveDate(nowMs);
+  const region = REGIONS[date.dayIdx] as (typeof REGIONS)[number];
+  return `Lantern · Day ${date.dayIdx + 1}: ${region.name}`;
+};

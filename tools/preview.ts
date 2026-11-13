@@ -1,0 +1,138 @@
+// Local preview: serves the built client and runs the real game logic against
+// an in-memory store, so the game can be played in a browser without Reddit.
+//
+//   npm run build && npm run preview            -> http://localhost:5173/game.html
+//   npm run preview -- --seed-crowd             -> start with other explorers' trails
+//
+// Add ?user=name to the URL to play as a different explorer.
+
+import { readFile } from 'node:fs/promises';
+import { createServer } from 'node:http';
+import { extname, join, normalize } from 'node:path';
+import { caveDate, idxX, idxY, regionOf, toIdx, CAVE_W } from '../src/shared/cave.ts';
+import {
+  GameError,
+  caveOf,
+  claimShare,
+  getResult,
+  getSession,
+  getSummary,
+  kindleSign,
+  placeSign,
+  refillLight,
+  takeSteps,
+} from '../src/server/core/game.ts';
+import { createMemoryStore } from '../src/server/core/store.ts';
+
+const store = createMemoryStore();
+const root = join(import.meta.dirname, '..', 'dist', 'client');
+const port = Number(process.env.PORT ?? 5173);
+const types: Record<string, string> = {
+  '.html': 'text/html; charset=utf-8',
+  '.js': 'text/javascript; charset=utf-8',
+  '.css': 'text/css; charset=utf-8',
+  '.map': 'application/json',
+};
+
+/** Sends a few simulated explorers wandering, so the map has trails to follow. */
+const seedCrowd = async (): Promise<void> => {
+  const now = Date.now();
+  const date = caveDate(now);
+  const cave = await caveOf(store, date.week);
+  let rand = 7;
+  const next = (): number => (rand = (rand * 48271) % 2147483647) / 2147483647;
+  for (let n = 0; n < 6; n++) {
+    const player = { id: `t2_sim${n}`, name: ['moss_and_ember', 'deepwalker', 'quietgeode', 'lampwright', 'stalactight', 'echo_cartographer'][n] as string };
+    let pos = (await getSession(store, player, now)).pos;
+    for (let step = 0; step < 90; step++) {
+      const options: number[] = [];
+      for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, 1], [0, -1]] as const) {
+        const x = idxX(pos) + dx;
+        const y = idxY(pos) + dy;
+        if (x < 0 || y < 0 || x >= CAVE_W) continue;
+        const i = toIdx(x, y);
+        if (cave.floor[i] === 1 && regionOf(i) <= date.dayIdx) options.push(i);
+      }
+      if (options.length === 0) break;
+      const out = await takeSteps(store, player, [options[Math.floor(next() * options.length)] as number], now);
+      pos = out.pos;
+      // Half of them leave a sign somewhere along the way.
+      if (n % 2 === 0 && step === 20 + n * 9) await placeSign(store, player, (n * 3 + 1) % 8, now).catch(() => undefined);
+    }
+  }
+};
+
+const server = createServer(async (req, res) => {
+  const url = new URL(req.url ?? '/', `http://localhost:${port}`);
+  const referer = req.headers.referer ? new URL(req.headers.referer) : url;
+  const name = url.searchParams.get('user') ?? referer.searchParams.get('user') ?? 'you';
+  const player = name === 'anon' ? { id: null, name: 'traveller' } : { id: `t2_${name}`, name };
+  const send = (status: number, body: unknown): void => {
+    res.writeHead(status, { 'Content-Type': 'application/json' });
+    res.end(JSON.stringify(body));
+  };
+
+  try {
+    // Preview only: walk this explorer to the tile next to today's relic.
+    if (url.pathname === '/preview/near-relic' && player.id) {
+      const date = caveDate(Date.now());
+      const cave = await caveOf(store, date.week);
+      const from = (await getSession(store, player, Date.now())).pos;
+      const prev = new Map<number, number>([[from, from]]);
+      const queue = [from];
+      for (let head = 0; head < queue.length; head++) {
+        const cur = queue[head] as number;
+        for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]] as const) {
+          const x = idxX(cur) + dx;
+          const y = idxY(cur) + dy;
+          if (x < 0 || y < 0 || x >= CAVE_W) continue;
+          const n = toIdx(x, y);
+          if (cave.floor[n] !== 1 || prev.has(n) || regionOf(n) > date.dayIdx) continue;
+          prev.set(n, cur);
+          queue.push(n);
+        }
+      }
+      const path: number[] = [];
+      for (let at = cave.relics[date.dayIdx] as number; at !== from; at = prev.get(at) as number) path.unshift(at);
+      path.pop();
+      // A helper lights the way so the explorer keeps their light.
+      await takeSteps(store, { id: 't2_pathlighter', name: 'pathlighter' }, path, Date.now());
+      const out = await takeSteps(store, { id: player.id, name: player.name }, path, Date.now());
+      return send(200, { pos: out.pos, light: out.light });
+    }
+    if (url.pathname === '/api/summary') return send(200, await getSummary(store, player, Date.now()));
+    if (url.pathname === '/api/session') return send(200, await getSession(store, player, Date.now()));
+    if (['/api/step', '/api/end', '/api/sign', '/api/kindle', '/api/share', '/api/refill'].includes(url.pathname)) {
+      if (!player.id) return send(401, { type: 'error', message: 'Log in to Reddit to explore the cave.' });
+      let raw = '';
+      for await (const chunk of req) raw += chunk;
+      const body = raw ? (JSON.parse(raw) as { path?: number[]; phrase?: number; idx?: number }) : {};
+      const who = { id: player.id, name: player.name };
+      // Locally everyone counts as a moderator.
+      if (url.pathname === '/api/refill') return send(200, await refillLight(store, who, Date.now()));
+      if (url.pathname === '/api/sign') return send(200, await placeSign(store, who, body.phrase ?? -1, Date.now()));
+      if (url.pathname === '/api/kindle') return send(200, await kindleSign(store, who, body.idx ?? -1, Date.now()));
+      if (url.pathname === '/api/share') {
+        const text = await claimShare(store, who, Date.now());
+        console.log(`[preview] comment by u/${who.name}: ${text}`);
+        return send(200, { type: 'share', text });
+      }
+      if (url.pathname === '/api/end') return send(200, await getResult(store, who, Date.now()));
+      return send(200, await takeSteps(store, who, body.path ?? [], Date.now()));
+    }
+
+    const file = normalize(url.pathname === '/' ? '/game.html' : url.pathname);
+    const target = join(root, file);
+    if (!target.startsWith(root)) throw new Error('outside root');
+    const data = await readFile(target);
+    res.writeHead(200, { 'Content-Type': types[extname(file)] ?? 'application/octet-stream' });
+    res.end(data);
+  } catch (error) {
+    if (error instanceof GameError) return send(400, { type: 'error', message: error.message });
+    res.writeHead(404);
+    res.end('Not found');
+  }
+});
+
+if (process.argv.includes('--seed-crowd')) await seedCrowd();
+server.listen(port, () => console.log(`Lantern preview: http://localhost:${port}/game.html`));

@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=0, viewport-fit=cover"
+    />
+    <link rel="stylesheet" href="splash.css" />
+    <title>Lantern</title>
+  </head>
+  <body>
+    <main class="splash">
+      <div class="glow" aria-hidden="true"><div class="flame"></div></div>
+      <div class="kicker" id="kicker">A cave we map together</div>
+      <h1 class="title" id="title">Lantern</h1>
+      <p class="blurb" id="blurb">&nbsp;</p>
+      <div class="mapped">
+        <div class="mapped-row"><span>Cave mapped</span><span id="pct">&nbsp;</span></div>
+        <div class="bar"><div class="fill" id="fill"></div></div>
+        <div class="sub" id="sub">&nbsp;</div>
+      </div>
+      <button class="enter" id="enter" type="button">Enter the cave</button>
+      <div class="you" id="you">&nbsp;</div>
+    </main>
+    <script type="module" src="splash.ts"></script>
+  </body>
+</html>

@@ -1,0 +1,98 @@
+# Lantern
+
+A daily game for Reddit, built on Devvit Web. Everyone in the subreddit explores the same dark cave, a few steps a day, and the map they reveal belongs to all of them.
+
+## How to play
+
+1. Open today's post and tap **Enter the cave**.
+2. Tap any floor tile to walk there. Drag to look around, pinch (or scroll) to zoom. Arrow keys and WASD work on desktop, and hovering a tile shows the route and what it will cost.
+3. **Light only burns in the dark.** Stepping on a tile nobody has walked costs 1 light. Walking trails that you or anyone else already lit is free.
+4. The lantern flame leans toward today's relic. Find it for a score bonus.
+5. Oil flasks give +5 light, once per explorer.
+6. Each day has three **deeds**: find the relic, plus two that rotate (light 20 tiles, pick up a flask, reach the bottom of the region, leave a sign). The diamonds under the region name track them.
+7. Leave one **sign** a day from a fixed list of phrases ("Relic this way", "Dead end"...). Other explorers can **kindle** it: they get +1 light, you get score.
+8. Other explorers' lanterns show where they stopped today, and walking someone's trail tells you whose it is.
+9. When your light runs out, or when you tap **End descent**, you get the day's result: tiles you lit, deeds, streak, weekly rank, your all-time rank title, and how much of the cave the community has mapped. One tap posts it as a comment on the day's post.
+
+Lifetime tiles earn rank titles (Wanderer, Torchbearer, Pathfinder, Cartographer, Deepwalker, Lamplighter), shown as your user flair in the subreddit.
+
+A new region of the cave opens every day at 00:00 UTC. A new cave starts every Monday.
+
+## What is in this MVP
+
+- A shared cave per week, seven regions, generated from a secret seed that stays on the server.
+- Server-validated movement: the client only ever receives tiles that have been revealed.
+- Daily light (30, or 60 when fewer than 10 people explored the day before).
+- Relics, oil flasks, a weekly leaderboard and daily streaks.
+- An inline splash screen with live community progress.
+- One post per day, created by the scheduler, the install trigger, or the moderator menu.
+
+- Deeds, signs and kindling, rank titles with user flair, and posting your result as a comment.
+- A 2.5D isometric renderer with lantern shadows, a look for each region (crystals, pools, mushrooms, cave paintings) and synthesised sound with a mute button.
+- Touch controls and layouts for phones (portrait and landscape), tablets and dual-screen foldables.
+
+Not built yet: Snoovatars on the map, realtime updates, the Sunday recap post, and Journeys events.
+
+## Testing during the day
+
+Moderators of the subreddit can refill their lantern to keep testing: type `refill` on a keyboard, or tap the light counter five times quickly. Position, deeds and score are kept. The server checks moderator status, so for everyone else nothing happens. In the local preview every explorer counts as a moderator.
+
+## Project layout
+
+| Path | What it holds |
+| --- | --- |
+| `src/shared/cave.ts` | Cave generation, tile helpers, the weekly calendar |
+| `src/shared/api.ts` | Request and response types shared by client and server |
+| `src/shared/lore.ts` | Rank titles, daily deeds and sign phrases |
+| `src/server/core/game.ts` | All game rules; talks to Redis through a small `Store` type |
+| `src/server/core/store.ts` | The `Store` type and an in-memory version for tests |
+| `src/server/core/post.ts` | Creates the daily post exactly once |
+| `src/server/routes/` | `/api/*` endpoints for the client, `/internal/*` for Reddit |
+| `src/client/game.*` | The canvas game (expanded view) |
+| `src/client/sound.ts` | Synthesised sound effects |
+| `src/client/splash.*` | The inline post view |
+| `tools/preview.ts` | Local preview server with an in-memory store |
+
+## Run it
+
+Requires Node 22 or newer.
+
+```bash
+npm install
+npm run test:unit      # game rules
+npm run test:types     # type check
+npm run build
+```
+
+### Play locally, without Reddit
+
+```bash
+npm run build
+npm run preview -- --seed-crowd
+```
+
+Open `http://localhost:5173/game.html`. Add `?user=name` to play as someone else, or `?user=anon` to see the logged-out view. `--seed-crowd` adds six simulated explorers so the map has trails and signs; leave it off to see an untouched cave. Open `/preview/near-relic?user=name` to walk that explorer next to today's relic. Shared results are printed to the server log instead of posted.
+
+### Play on Reddit
+
+1. Pick a unique app name and set it as `name` in `devvit.json`.
+2. `npm run login`
+3. `npm run dev` starts a playtest in your test subreddit.
+4. `npx devvit upload` uploads a private build. Do not publish during the hackathon.
+
+Installing the app creates the first post. Moderators can also use the subreddit menu item **Lantern: post today's descent**.
+
+## Data in Redis
+
+| Key | Type | Holds |
+| --- | --- | --- |
+| `seeds` | hash | week number → secret cave seed |
+| `w:{week}:trod` | hash | tile index → first explorer to walk it |
+| `w:{week}:d:{day}:fresh` | hash | tiles first walked that day |
+| `w:{week}:relics` | hash | region → first finder |
+| `w:{week}:leaders` | sorted set | user id → weekly score |
+| `d:{day}:explorers` | sorted set | who played that day |
+| `d:{day}:p:{userId}` | hash | a player's position, light and finds for the day |
+| `streak:{userId}` | hash | last day played, current and best streak |
+| `names` | hash | user id → username |
+| `posts` | hash | day → post id |
