@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=0, viewport-fit=cover"
+    />
+    <link rel="stylesheet" href="recap.css" />
+    <title>Lantern map</title>
+  </head>
+  <body>
+    <main class="recap">
+      <header class="head">
+        <div class="kicker" id="kicker">The week’s map</div>
+        <h1 class="title" id="title">Everything we lit together</h1>
+      </header>
+
+      <figure class="map-wrap">
+        <canvas id="map" aria-label="The shared map of the week, from the cave mouth on the left to the deepest region on the right"></canvas>
+        <div class="bands" id="bands"></div>
+        <button class="replay" id="replay" type="button" aria-label="Replay the week">↻</button>
+      </figure>
+
+      <div class="stats">
+        <div class="stat"><div class="stat-num" id="st-pct">–</div><div class="stat-label">mapped</div></div>
+        <div class="stat"><div class="stat-num" id="st-explorers">–</div><div class="stat-label">explorers</div></div>
+        <div class="stat"><div class="stat-num" id="st-relics">–</div><div class="stat-label">relics found</div></div>
+      </div>
+
+      <section class="cols">
+        <div>
+          <h2>Relics</h2>
+          <ol class="list" id="relics"></ol>
+        </div>
+        <div>
+          <h2>Explorers</h2>
+          <ol class="list" id="leaders"></ol>
+          <p class="note" id="cartographer"></p>
+          <p class="note" id="sign"></p>
+        </div>
+      </section>
+
+      <footer class="foot">
+        <button class="btn" id="go" type="button" hidden>Go to today’s descent</button>
+        <p class="note" id="foot"></p>
+      </footer>
+    </main>
+    <script type="module" src="recap.ts"></script>
+  </body>
+</html>

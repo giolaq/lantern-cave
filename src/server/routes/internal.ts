@@ -1,7 +1,8 @@
 import { Hono } from 'hono';
 import type { TriggerResponse, UiResponse } from '@devvit/web/shared';
 import { context } from '@devvit/web/server';
-import { ensureDailyPost } from '../core/post.ts';
+import { caveDate } from '../../shared/cave.ts';
+import { ensureDailyPost, ensureRecapPost } from '../core/post.ts';
 
 export const internal = new Hono();
 
@@ -17,6 +18,18 @@ internal.post('/menu/post-create', async (c) => {
   }
 });
 
+internal.post('/menu/recap-create', async (c) => {
+  try {
+    const post = await ensureRecapPost(caveDate(Date.now()).week);
+    return c.json<UiResponse>({
+      navigateTo: `https://reddit.com/r/${context.subredditName}/comments/${post.id}`,
+    });
+  } catch (error) {
+    console.error('menu recap-create failed', error);
+    return c.json<UiResponse>({ showToast: 'Could not create the map post' }, 400);
+  }
+});
+
 internal.post('/triggers/on-app-install', async (c) => {
   try {
     const post = await ensureDailyPost();
@@ -28,6 +41,15 @@ internal.post('/triggers/on-app-install', async (c) => {
 });
 
 internal.post('/scheduler/daily-post', async (c) => {
+  // On Monday, close last week with its map before the new cave opens.
+  const date = caveDate(Date.now());
+  if (date.dayIdx === 0) {
+    try {
+      await ensureRecapPost(date.week - 1);
+    } catch (error) {
+      console.error('weekly recap failed', error);
+    }
+  }
   try {
     const post = await ensureDailyPost();
     return c.json({ status: 'ok', postId: post.id, created: post.created });

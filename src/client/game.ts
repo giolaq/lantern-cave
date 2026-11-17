@@ -62,6 +62,20 @@ const flasks = new Set<number>();
 const relics = new Map<number, RelicView>();
 const signs = new Map<number, SignView>();
 let others: OtherView[] = [];
+
+/** Snoovatar images, loaded once each. Missing or broken ones fall back to the hooded figure. */
+const avatarImages = new Map<string, HTMLImageElement | null>();
+const avatarImage = (url: string | null): HTMLImageElement | null => {
+  if (!url) return null;
+  const known = avatarImages.get(url);
+  if (known !== undefined) return known && known.complete && known.naturalWidth > 0 ? known : null;
+  const img = new Image();
+  img.decoding = 'async';
+  img.onerror = () => avatarImages.set(url, null);
+  img.src = url;
+  avatarImages.set(url, img);
+  return null;
+};
 let deeds: DeedView[] = [];
 
 let session: SessionResponse | null = null;
@@ -492,6 +506,24 @@ const setText = (id: string, text: string): void => {
   el(id).textContent = text;
 };
 
+const escapeHtml = (text: string): string =>
+  text.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+
+/** A small round Snoovatar for lists, or an empty spacer when there is none. */
+const avatarBadge = (url: string | null): HTMLElement => {
+  const badge = document.createElement('span');
+  badge.className = 'avatar';
+  if (url) {
+    const img = document.createElement('img');
+    img.src = url;
+    img.alt = '';
+    img.loading = 'lazy';
+    img.onerror = () => img.remove();
+    badge.append(img);
+  }
+  return badge;
+};
+
 const showResult = async (): Promise<void> => {
   if (!session || !session.loggedIn) return;
   try {
@@ -536,7 +568,7 @@ const showResult = async (): Promise<void> => {
       const place = document.createElement('span');
       place.className = 'pos';
       place.textContent = `${i + 1}`;
-      who.append(place, `u/${row.name}`);
+      who.append(place, avatarBadge(row.avatar), `u/${row.name}`);
       const score = document.createElement('span');
       score.textContent = String(row.score);
       li.append(who, score);
@@ -556,6 +588,10 @@ const showResult = async (): Promise<void> => {
         ? `${r.tomorrowRegion} opens in ${wait}.`
         : `The cave is fully open. A new one begins in ${wait}.`
     );
+    el('share-preview').innerHTML = r.shareText
+      .split('  \n')
+      .map((line) => escapeHtml(line).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>'))
+      .join('<br>');
     shareBtn.disabled = r.shared;
     shareBtn.textContent = r.shared ? 'Posted in the comments' : 'Post my result in the comments';
     setText('card-close', light > 0 ? `Keep exploring (${light} light left)` : 'Back to the map');
@@ -1030,6 +1066,47 @@ const motes = Array.from({ length: 34 }, () => ({
 // How much lantern light reaches each tile, eased so shadows slide rather than snap.
 const shade = new Map<number, number>();
 let lastFrame = 0;
+
+/**
+ * The tile the first-visit marker points at: the nearest dark tile, and among
+ * equally near ones the one closest to the relic's direction.
+ */
+const firstStepTile = (): number | null => {
+  if (!session || !session.loggedIn || !session.firstVisit || burnedToday || busy) return null;
+  if (!helpEl.hidden || !veilEl.hidden || light <= 0) return null;
+  const angle = hint.dir === null ? Math.PI / 2 : (hint.dir * Math.PI) / 4;
+  const dist = new Map<number, number>([[pos, 0]]);
+  const queue = [pos];
+  let best: number | null = null;
+  let bestDist = Infinity;
+  let bestScore = -Infinity;
+  for (let head = 0; head < queue.length; head++) {
+    const cur = queue[head] as number;
+    const d = dist.get(cur) as number;
+    if (d >= bestDist || d > 12) break;
+    for (const [dx, dy] of NEIGHBOURS) {
+      const x = idxX(cur) + dx;
+      const y = idxY(cur) + dy;
+      if (x < 0 || y < 0 || x >= CAVE_W || y >= CAVE_H) continue;
+      const i = toIdx(x, y);
+      if (kind.get(i) !== FLOOR || dist.has(i)) continue;
+      dist.set(i, d + 1);
+      if (trod.has(i)) {
+        queue.push(i);
+        continue;
+      }
+      const vx = x - idxX(pos);
+      const vy = y - idxY(pos);
+      const score = (vx * Math.cos(angle) + vy * Math.sin(angle)) / Math.hypot(vx, vy);
+      if (d + 1 < bestDist || score > bestScore) {
+        bestDist = d + 1;
+        bestScore = score;
+        best = i;
+      }
+    }
+  }
+  return best;
+};
 
 const draw = (now: number): void => {
   requestAnimationFrame(draw);
@@ -1764,17 +1841,26 @@ const draw = (now: number): void => {
     ctx.fillStyle = 'rgba(0,0,0,0.35)';
     ellipse(cx, cy, tw * 0.13, th * 0.13);
     ctx.fill();
-    ctx.globalAlpha = 0.8;
-    ctx.fillStyle = '#2a3148';
-    ctx.beginPath();
-    ctx.moveTo(cx - u * 0.2, cy);
-    ctx.quadraticCurveTo(cx - u * 0.22 + sway, cy - u * 0.5, cx + sway, cy - u * 0.64);
-    ctx.quadraticCurveTo(cx + u * 0.22 + sway, cy - u * 0.5, cx + u * 0.2, cy);
-    ctx.closePath();
-    ctx.fill();
-    ctx.fillStyle = '#343c56';
-    ellipse(cx + sway, cy - u * 0.7, u * 0.14, u * 0.14);
-    ctx.fill();
+    const img = avatarImage(o.avatar);
+    if (img) {
+      // Their Snoovatar, standing on the tile, lit cool by their own lantern.
+      const h = u * 1.35;
+      const w = (h * img.naturalWidth) / img.naturalHeight;
+      ctx.globalAlpha = 0.95;
+      ctx.drawImage(img, cx - w / 2 + sway, cy - h * 0.97, w, h);
+    } else {
+      ctx.globalAlpha = 0.8;
+      ctx.fillStyle = '#2a3148';
+      ctx.beginPath();
+      ctx.moveTo(cx - u * 0.2, cy);
+      ctx.quadraticCurveTo(cx - u * 0.22 + sway, cy - u * 0.5, cx + sway, cy - u * 0.64);
+      ctx.quadraticCurveTo(cx + u * 0.22 + sway, cy - u * 0.5, cx + u * 0.2, cy);
+      ctx.closePath();
+      ctx.fill();
+      ctx.fillStyle = '#343c56';
+      ellipse(cx + sway, cy - u * 0.7, u * 0.14, u * 0.14);
+      ctx.fill();
+    }
     ctx.globalAlpha = 1;
     // Their lantern burns a cooler colour than yours.
     const lx = cx - u * 0.3;
@@ -1790,7 +1876,8 @@ const draw = (now: number): void => {
     ellipse(lx, ly, u * 0.06, u * 0.07);
     ctx.fill();
     const dist = Math.hypot(x - drawX, y - drawY);
-    if (dist < 2.6) label(`u/${o.name}`, cx, cy - u * 1.02, Math.min(1, (2.6 - dist) * 1.2));
+    const labelY = cy - u * (img ? 1.5 : 1.02);
+    if (dist < 2.6) label(`u/${o.name}`, cx, labelY, Math.min(1, (2.6 - dist) * 1.2));
   };
 
   let lampX = 0;
@@ -1949,6 +2036,27 @@ const draw = (now: number): void => {
       ctx.fillStyle = hover.cost === 0 ? 'rgba(236,229,211,0.9)' : '#ffd28a';
       ctx.fillText(label, lx, ly);
     }
+  }
+
+  // First visit: point at one dark tile next to the explorer, leaning toward the relic.
+  const firstStep = firstStepTile();
+  if (firstStep !== null && !hover) {
+    const fx = isoX(idxX(firstStep), idxY(firstStep));
+    const fy = isoY(idxX(firstStep), idxY(firstStep));
+    const pulse = 0.5 + 0.5 * Math.sin(now / 260);
+    ctx.strokeStyle = `rgba(255,214,150,${0.55 + 0.4 * pulse})`;
+    ctx.lineWidth = 2;
+    diamond(fx, fy, tw * (0.8 + 0.12 * pulse), th * (0.8 + 0.12 * pulse));
+    ctx.stroke();
+    const ay = fy - th * 0.9 - Math.abs(Math.sin(now / 320)) * th * 0.35;
+    ctx.fillStyle = '#ffd28a';
+    ctx.beginPath();
+    ctx.moveTo(fx, ay);
+    ctx.lineTo(fx - tw * 0.1, ay - th * 0.32);
+    ctx.lineTo(fx + tw * 0.1, ay - th * 0.32);
+    ctx.closePath();
+    ctx.fill();
+    label('tap to light it', fx, ay - th * 0.5, 0.95);
   }
 
   // Tomorrow's gate: rubble across the shaft at the bottom of the open cave.

@@ -3,6 +3,7 @@
 //
 //   npm run build && npm run preview            -> http://localhost:5173/game.html
 //   npm run preview -- --seed-crowd             -> start with other explorers' trails
+//   http://localhost:5173/recap.html             -> the week's map post
 //
 // Add ?user=name to the URL to play as a different explorer.
 
@@ -14,12 +15,14 @@ import {
   GameError,
   caveOf,
   claimShare,
+  getRecap,
   getResult,
   getSession,
   getSummary,
   kindleSign,
   placeSign,
   refillLight,
+  rememberAvatar,
   takeSteps,
 } from '../src/server/core/game.ts';
 import { createMemoryStore } from '../src/server/core/store.ts';
@@ -27,6 +30,13 @@ import { createMemoryStore } from '../src/server/core/store.ts';
 const store = createMemoryStore();
 const root = join(import.meta.dirname, '..', 'dist', 'client');
 const port = Number(process.env.PORT ?? 5173);
+/** Stand-in Snoovatars for the simulated explorers: a small figure in a colour of their own. */
+const fakeAvatar = (hue: number): string =>
+  'data:image/svg+xml,' +
+  encodeURIComponent(
+    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 60 100"><ellipse cx="30" cy="70" rx="20" ry="24" fill="hsl(${hue} 55% 55%)"/><circle cx="30" cy="30" r="20" fill="#f4f1ea"/><circle cx="23" cy="30" r="3" fill="#ff5a1f"/><circle cx="37" cy="30" r="3" fill="#ff5a1f"/><path d="M30 10 L34 0" stroke="#f4f1ea" stroke-width="3"/><circle cx="35" cy="0" r="3" fill="#f4f1ea"/></svg>`
+  );
+
 const types: Record<string, string> = {
   '.html': 'text/html; charset=utf-8',
   '.js': 'text/javascript; charset=utf-8',
@@ -43,6 +53,8 @@ const seedCrowd = async (): Promise<void> => {
   const next = (): number => (rand = (rand * 48271) % 2147483647) / 2147483647;
   for (let n = 0; n < 6; n++) {
     const player = { id: `t2_sim${n}`, name: ['moss_and_ember', 'deepwalker', 'quietgeode', 'lampwright', 'stalactight', 'echo_cartographer'][n] as string };
+    // One of them has no Snoovatar, to show the fallback figure.
+    await rememberAvatar(store, player.name, n === 3 ? null : fakeAvatar(n * 57));
     let pos = (await getSession(store, player, now)).pos;
     for (let step = 0; step < 90; step++) {
       const options: number[] = [];
@@ -102,6 +114,10 @@ const server = createServer(async (req, res) => {
     }
     if (url.pathname === '/api/summary') return send(200, await getSummary(store, player, Date.now()));
     if (url.pathname === '/api/session') return send(200, await getSession(store, player, Date.now()));
+    if (url.pathname === '/api/recap') {
+      const week = Number(url.searchParams.get('week') ?? referer.searchParams.get('week') ?? caveDate(Date.now()).week);
+      return send(200, { ...(await getRecap(store, week, Date.now())), todayUrl: `http://localhost:${port}/game.html` });
+    }
     if (['/api/step', '/api/end', '/api/sign', '/api/kindle', '/api/share', '/api/refill'].includes(url.pathname)) {
       if (!player.id) return send(401, { type: 'error', message: 'Log in to Reddit to explore the cave.' });
       let raw = '';

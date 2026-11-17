@@ -38,6 +38,8 @@ export type SignView = {
 export type OtherView = {
   name: string;
   pos: number;
+  /** Their Snoovatar image, when they have one. */
+  avatar: string | null;
 };
 
 export type Community = {
@@ -139,11 +141,14 @@ export type ShareResponse = {
 export type LeaderRow = {
   name: string;
   score: number;
+  avatar: string | null;
 };
 
 export type ResultResponse = {
   type: 'result';
   tilesToday: number;
+  /** Today's lantern size, before flasks and kindling. */
+  maxLight: number;
   score: number;
   rank: number;
   explorers: number;
@@ -160,6 +165,8 @@ export type ResultResponse = {
   title: RankView;
   /** True once today's result has been posted as a comment. */
   shared: boolean;
+  /** The comment that "Post my result" would write. */
+  shareText: string;
 };
 
 export type SummaryResponse = {
@@ -177,6 +184,50 @@ export type SummaryResponse = {
   relicFoundBy: string | null;
   deedsDone: number;
   theme: ThemeId;
+};
+
+export type RecapRegion = {
+  name: string;
+  accent: string;
+  /** Who reached the relic first, or null if nobody did. */
+  relicBy: string | null;
+  relicByAvatar: string | null;
+  mapped: number;
+  total: number;
+};
+
+export type RecapExplorer = {
+  name: string;
+  avatar: string | null;
+  /** Tiles they were the first to light. */
+  tiles: number;
+};
+
+/** One week of the cave, for the recap post. */
+export type RecapResponse = {
+  type: 'recap';
+  week: number;
+  /** False while the week is still being explored. */
+  final: boolean;
+  /** Regions open so far (all seven once the week is over). */
+  open: number;
+  /** Tiles somebody walked, in the order of the region they belong to. */
+  trod: number[];
+  /** Floor nobody reached. Only sent once the week is over. */
+  unwalked: number[];
+  relics: number[];
+  regions: RecapRegion[];
+  explorers: number;
+  mapped: number;
+  total: number;
+  /** Top scorers of the week. */
+  leaders: LeaderRow[];
+  /** Who lit the most new tiles. */
+  cartographers: RecapExplorer[];
+  /** The most-kindled sign, if any sign was kindled. */
+  topSign: { phrase: string; by: string; kindles: number } | null;
+  /** Link to today's descent, when the subreddit has one. */
+  todayUrl: string | null;
 };
 
 export type ErrorResponse = {
