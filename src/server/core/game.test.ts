@@ -22,16 +22,20 @@ import {
   KINDLE_SCORE,
   QUIET_LIGHT,
   RELIC_SCORE,
+  avatarKnown,
   caveOf,
   claimFlair,
   claimShare,
+  getRecap,
   getResult,
   getSession,
   getSummary,
   kindleSign,
   postTitle,
   placeSign,
+  recapTitle,
   refillLight,
+  rememberAvatar,
   takeSteps,
 } from './game.ts';
 import { createMemoryStore } from './store.ts';
@@ -245,7 +249,12 @@ test('signs are left once a day and kindling rewards both explorers', async () =
   const again = await getSession(store, bo, MONDAY);
   assert.equal(again.signs.find((v) => v.idx === spot)?.kindled, true);
   // Ada is standing by her sign, so bo sees her lantern.
-  assert.deepEqual(again.others, [{ name: 'ada', pos: spot }]);
+  assert.deepEqual(again.others, [{ name: 'ada', pos: spot, avatar: null }]);
+  await rememberAvatar(store, 'ada', 'https://i.redd.it/snoovatar/ada.png');
+  assert.equal((await getSession(store, bo, MONDAY)).others[0]?.avatar, 'https://i.redd.it/snoovatar/ada.png');
+  assert.equal(await avatarKnown(store, 'bo'), false);
+  await rememberAvatar(store, 'bo', null);
+  assert.equal(await avatarKnown(store, 'bo'), true);
 });
 
 test('deeds pay out once and feed the rank', async () => {
@@ -295,7 +304,10 @@ test('lifetime tiles count across days and a result is shared once', async () =>
   await takeSteps(store, ada, path, MONDAY);
   const text = await claimShare(store, ada, MONDAY);
   assert.match(text, new RegExp(`Day 1 · ${regionInfo(themeFor(caveDate(MONDAY).dayNum), 0).name}`));
-  assert.match(text, /lit 8 tiles/);
+  assert.match(text, /8 tiles lit/);
+  // A bar of ten cells, never the route itself.
+  assert.match(text, /^[🟨⬛]{10} 8 tiles lit/mu);
+  assert.doesNotMatch(text, /\d{3,}/);
   await assert.rejects(claimShare(store, ada, MONDAY), GameError);
   assert.equal((await getResult(store, ada, MONDAY)).shared, true);
 
@@ -361,4 +373,42 @@ test('each day has one theme for everyone, and all three come up', async () => {
   const result = await getResult(store, ada, MONDAY);
   assert.equal(result.todayRegion, regionInfo(theme, 0).name);
   assert.equal(result.tomorrowRegion, regionInfo(themeFor(caveDate(MONDAY).dayNum + 1), 1).name);
+});
+
+test('the recap shows only walked tiles while the week runs, and the whole cave after', async () => {
+  const store = createMemoryStore();
+  const date = caveDate(MONDAY);
+  const cave = await caveOf(store, date.week);
+  await assert.rejects(getRecap(store, date.week + 1, MONDAY), GameError);
+
+  const toRelic = route(cave.floor, cave.entries[0] as number, cave.relics[0] as number, 0);
+  await takeSteps(store, ada, toRelic.slice(0, 5), MONDAY);
+  const early = await getRecap(store, date.week, MONDAY);
+  assert.equal(early.final, false);
+  assert.equal(early.open, 1);
+  assert.equal(early.trod.length, 5);
+  assert.deepEqual(early.unwalked, []);
+  // Nobody has reached the relic, so its tile stays secret.
+  assert.deepEqual(early.relics, []);
+  assert.equal(early.regions[0]?.relicBy, null);
+  assert.deepEqual(early.cartographers, [{ name: 'ada', tiles: 5, avatar: null }]);
+
+  await rememberAvatar(store, 'bo', 'https://i.redd.it/snoovatar/bo.png');
+  await takeSteps(store, bo, toRelic, MONDAY);
+  const found = await getRecap(store, date.week, MONDAY);
+  assert.equal(found.regions[0]?.relicBy, 'bo');
+  assert.equal(found.regions[0]?.relicByAvatar, 'https://i.redd.it/snoovatar/bo.png');
+  assert.deepEqual(found.relics, [cave.relics[0]]);
+  assert.equal(found.explorers, 2);
+  assert.equal(found.leaders[0]?.name, 'bo');
+  assert.match(recapTitle(date.week, MONDAY), /so far/);
+
+  const later = MONDAY + 7 * DAY;
+  const closed = await getRecap(store, date.week, later);
+  assert.equal(closed.final, true);
+  assert.equal(closed.open, REGION_COUNT);
+  assert.equal(closed.regions.length, REGION_COUNT);
+  assert.equal(closed.relics.length, REGION_COUNT);
+  assert.equal(closed.trod.length + closed.unwalked.length, closed.total);
+  assert.doesNotMatch(recapTitle(date.week, later), /so far/);
 });

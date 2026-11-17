@@ -10,6 +10,10 @@
       },
       "game": {
         "entry": "game.html"
+      },
+      "recap": {
+        "entry": "recap.html",
+        "height": "tall"
       }
     }
   },
@@ -32,6 +36,13 @@
         "location": "subreddit",
         "forUserType": "moderator",
         "endpoint": "/internal/menu/post-create"
+      },
+      {
+        "label": "Lantern: post the map so far",
+        "description": "Posts this week's shared map, with who found what",
+        "location": "subreddit",
+        "forUserType": "moderator",
+        "endpoint": "/internal/menu/recap-create"
       }
     ]
   },

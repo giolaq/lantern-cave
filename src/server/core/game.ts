@@ -6,6 +6,9 @@ import type {
   RefillResponse,
   LeaderRow,
   OtherView,
+  RecapExplorer,
+  RecapRegion,
+  RecapResponse,
   RelicView,
   ResultResponse,
   SessionResponse,
@@ -96,7 +99,20 @@ const keys = {
   signs: (week: number) => `w:${week}:signs`,
   kindles: (week: number) => `w:${week}:kindles`,
   kindled: (week: number) => `w:${week}:kindled`,
+  /** Username -> Snoovatar URL, or '' when they have none. */
+  avatars: () => `avatars`,
 };
+
+/** True when this explorer's Snoovatar has already been looked up. */
+export const avatarKnown = async (store: Store, name: string): Promise<boolean> =>
+  (await store.hGet(keys.avatars(), name)) !== undefined;
+
+export const rememberAvatar = async (store: Store, name: string, url: string | null): Promise<void> => {
+  await store.hSet(keys.avatars(), { [name]: url ?? '' });
+};
+
+const avatarsOf = async (store: Store, names: string[]): Promise<(string | null)[]> =>
+  names.length === 0 ? [] : (await store.hMGet(keys.avatars(), names)).map((url) => url || null);
 
 type DayState = {
   pos: number;
@@ -258,13 +274,14 @@ const othersFor = async (
     store.hMGet(keys.names(), ids),
     Promise.all(ids.map((m) => store.hGet(keys.player(date.dayNum, m), 'pos'))),
   ]);
-  const out: OtherView[] = [];
+  const visible: { name: string; pos: number }[] = [];
   ids.forEach((_, n) => {
     const pos = positions[n];
     if (pos === undefined || !seen.has(Number(pos))) return;
-    out.push({ name: names[n] ?? 'someone', pos: Number(pos) });
+    visible.push({ name: names[n] ?? 'someone', pos: Number(pos) });
   });
-  return out;
+  const avatars = await avatarsOf(store, visible.map((o) => o.name));
+  return visible.map((o, n) => ({ ...o, avatar: avatars[n] ?? null }));
 };
 
 const trailOwner = (name: string | null | undefined, player: Player): string | null =>
@@ -628,14 +645,18 @@ export const getResult = async (
     store.hGet(keys.relics(date.week), String(date.dayIdx)),
     store.hGet(keys.life(player.id), 'tiles'),
   ]);
-  const leaders: LeaderRow[] = top.map((m) => ({
-    name: names[m.member] ?? 'someone',
+  const leaderNames = top.map((m) => names[m.member] ?? 'someone');
+  const leaderAvatars = await avatarsOf(store, leaderNames);
+  const leaders: LeaderRow[] = top.map((m, n) => ({
+    name: leaderNames[n] as string,
     score: m.score,
+    avatar: leaderAvatars[n] ?? null,
   }));
 
-  return {
+  const result: Omit<ResultResponse, 'shareText'> = {
     type: 'result',
     tilesToday: s.tiles,
+    maxLight: s.maxLight,
     score: score ?? 0,
     rank: rankAsc === undefined ? 0 : explorers - rankAsc,
     explorers,
@@ -654,18 +675,37 @@ export const getResult = async (
     title: rankFor(Number(lifeTiles ?? 0)),
     shared: s.shared,
   };
+  return { ...result, shareText: shareText(result, date.dayIdx) };
 };
 
-/** The comment a player posts to show their day. Plain text, no spoilers about where things are. */
-export const shareText = (r: ResultResponse, dayIdx: number): string => {
+const DEED_EMOJI: Record<DeedId, string> = {
+  relic: '💎',
+  tiles: '👣',
+  flask: '🛢️',
+  depth: '⬇️',
+  sign: '🪧',
+};
+const BAR_CELLS = 10;
+
+/**
+ * The comment a player posts to show their day: a small emoji card, like a
+ * daily-puzzle grid. It says how the day went, never where anything is.
+ */
+export const shareText = (r: Omit<ResultResponse, 'shareText'>, dayIdx: number): string => {
+  const share = r.maxLight > 0 ? Math.min(1, r.tilesToday / r.maxLight) : 0;
+  const lit = r.tilesToday > 0 ? Math.max(1, Math.round(share * BAR_CELLS)) : 0;
+  const bar = '🟨'.repeat(lit) + '⬛'.repeat(BAR_CELLS - lit);
   const done = r.deeds.filter((d) => d.done).length;
-  const parts = [
-    `lit ${r.tilesToday} ${r.tilesToday === 1 ? 'tile' : 'tiles'}`,
-    r.relicToday ? 'found the relic' : 'no relic yet',
-    `${done}/${r.deeds.length} deeds`,
-  ];
-  if (r.streak > 1) parts.push(`${r.streak}-day streak`);
-  return `🏮 **Day ${dayIdx + 1} · ${r.todayRegion}**: ${parts.join(' · ')}. ${r.title.title}, ${r.title.tiles} tiles all-time.`;
+  const deeds = r.deeds.map((d) => (d.done ? DEED_EMOJI[d.id] : '⬜')).join('');
+  const pct = r.community.total > 0 ? Math.round((r.community.mapped / r.community.total) * 100) : 0;
+  const last = [r.title.title, `🗺️ ${pct}% mapped together`];
+  if (r.streak > 1) last.unshift(`🔥 ${r.streak}-day streak`);
+  return [
+    `🏮 **Lantern · Day ${dayIdx + 1} · ${r.todayRegion}**`,
+    `${bar} ${r.tilesToday} ${r.tilesToday === 1 ? 'tile' : 'tiles'} lit`,
+    `${deeds} ${done}/${r.deeds.length} deeds${r.relicToday ? ' · relic found' : ''}`,
+    last.join(' · '),
+  ].join('  \n');
 };
 
 /** Claims today's one share and returns the comment to post. */
@@ -681,7 +721,7 @@ export const claimShare = async (
   if (s.shared) throw new GameError('You have already posted today’s result.');
   s.shared = true;
   await saveDay(store, date, player.id, s);
-  return shareText(await getResult(store, player, nowMs), date.dayIdx);
+  return (await getResult(store, player, nowMs)).shareText;
 };
 
 /** Gives the share back when the comment could not be posted. */
@@ -740,4 +780,107 @@ export const postTitle = (nowMs: number): string => {
   const date = caveDate(nowMs);
   const region = regionInfo(themeFor(date.dayNum), date.dayIdx);
   return `Lantern · Day ${date.dayIdx + 1}: ${region.name}`;
+};
+
+/** dayNum of a given region's day within an expedition. Expeditions start on day 4 of the epoch, a Monday. */
+const dayOf = (week: number, region: number): number => week * 7 + 4 + region;
+
+/**
+ * Everything the recap post shows about one expedition. While the week is
+ * running it only shows what explorers have already walked.
+ */
+export const getRecap = async (store: Store, week: number, nowMs: number): Promise<RecapResponse> => {
+  const date = caveDate(nowMs);
+  if (week > date.week) throw new GameError('That cave has not opened yet.');
+  const final = week < date.week;
+  const open = final ? REGION_COUNT : date.dayIdx + 1;
+  const cave = await caveOf(store, week);
+
+  const [trodRaw, found, top, names, signsRaw, kindlesRaw] = await Promise.all([
+    store.hGetAll(keys.trod(week)),
+    store.hGetAll(keys.relics(week)),
+    store.zRange(keys.leaders(week), 0, 4, { reverse: true, by: 'rank' }),
+    store.hGetAll(keys.names()),
+    store.hGetAll(keys.signs(week)),
+    store.hGetAll(keys.kindles(week)),
+  ]);
+  const explorers = await store.zCard(keys.leaders(week));
+
+  const trod = Object.keys(trodRaw)
+    .map(Number)
+    .filter((i) => regionOf(i) < open)
+    .sort((a, b) => a - b);
+  const walked = new Set(trod);
+  const unwalked: number[] = [];
+  if (final) for (let i = 0; i < cave.floor.length; i++) if (cave.floor[i] === 1 && !walked.has(i)) unwalked.push(i);
+
+  const perRegion = new Array<number>(REGION_COUNT).fill(0);
+  const perName = new Map<string, number>();
+  for (const i of trod) {
+    perRegion[regionOf(i)] = (perRegion[regionOf(i)] ?? 0) + 1;
+    const by = trodRaw[String(i)] as string;
+    perName.set(by, (perName.get(by) ?? 0) + 1);
+  }
+  const cartographerRows = [...perName]
+    .sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : 1))
+    .slice(0, 3);
+
+  const leaderNames = top.map((m) => names[m.member] ?? 'someone');
+  const finders = Array.from({ length: open }, (_, r) => found[String(r)] ?? null);
+  const avatarNames = [...new Set([...leaderNames, ...cartographerRows.map(([n]) => n), ...finders.filter((f) => f !== null)])];
+  const avatarList = await avatarsOf(store, avatarNames);
+  const avatar = (name: string | null): string | null =>
+    name === null ? null : (avatarList[avatarNames.indexOf(name)] ?? null);
+
+  const regions: RecapRegion[] = finders.map((relicBy, r) => {
+    const info = regionInfo(themeFor(dayOf(week, r)), r);
+    return {
+      name: info.name,
+      accent: info.accent,
+      relicBy,
+      relicByAvatar: avatar(relicBy),
+      mapped: perRegion[r] ?? 0,
+      total: cave.floorCounts[r] as number,
+    };
+  });
+
+  let topSign: RecapResponse['topSign'] = null;
+  for (const [idx, count] of Object.entries(kindlesRaw)) {
+    const raw = signsRaw[idx];
+    if (!raw || Number(count) <= (topSign?.kindles ?? 0)) continue;
+    const sign = parseSign(raw);
+    topSign = { phrase: SIGN_PHRASES[sign.phrase] ?? '', by: sign.by, kindles: Number(count) };
+  }
+
+  const total = regions.reduce((sum, r) => sum + r.total, 0);
+  return {
+    type: 'recap',
+    week,
+    final,
+    open,
+    trod,
+    unwalked,
+    // Only relics somebody reached; the rest stay secret until the week ends.
+    relics: cave.relics.slice(0, open).filter((_, r) => final || finders[r] !== null),
+    regions,
+    explorers,
+    mapped: trod.length,
+    total,
+    leaders: top.map((m, n) => ({
+      name: leaderNames[n] as string,
+      score: m.score,
+      avatar: avatar(leaderNames[n] as string),
+    })),
+    cartographers: cartographerRows.map(([name, tiles]): RecapExplorer => ({ name, tiles, avatar: avatar(name) })),
+    topSign,
+    todayUrl: null,
+  };
+};
+
+/** Title for an expedition's recap post. */
+export const recapTitle = (week: number, nowMs: number): string => {
+  const date = caveDate(nowMs);
+  return week < date.week
+    ? 'Lantern · The week’s map: everything we lit together'
+    : `Lantern · The map so far (day ${date.dayIdx + 1} of ${REGION_COUNT})`;
 };

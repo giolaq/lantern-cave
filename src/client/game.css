@@ -313,6 +313,39 @@ body {
   color: var(--ink-dim);
 }
 
+.leaders li > span:first-child {
+  display: flex;
+  align-items: center;
+}
+
+.avatar {
+  display: inline-flex;
+  align-items: flex-start;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  margin-right: 6px;
+  overflow: hidden;
+  border-radius: 50%;
+  background: rgba(236, 229, 211, 0.08);
+}
+
+.avatar img {
+  width: 100%;
+  height: auto;
+}
+
+.share-preview {
+  margin: 0 0 10px;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: rgba(236, 229, 211, 0.04);
+  font-size: 13px;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+
 .tomorrow {
   margin: 14px 0 12px;
   font: italic 15px/1.4 var(--serif);

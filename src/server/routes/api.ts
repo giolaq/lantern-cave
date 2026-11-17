@@ -1,11 +1,14 @@
 import { Hono } from 'hono';
+import { caveDate } from '../../shared/cave.ts';
 import { context, reddit, redis } from '@devvit/web/server';
 import type { ErrorResponse, KindleRequest, ShareResponse, SignRequest, StepRequest } from '../../shared/api.ts';
 import {
   GameError,
   type Player,
+  avatarKnown,
   claimFlair,
   claimShare,
+  getRecap,
   getResult,
   getSession,
   getSummary,
@@ -13,6 +16,7 @@ import {
   placeSign,
   refillLight,
   releaseShare,
+  rememberAvatar,
   takeSteps,
 } from '../core/game.ts';
 
@@ -37,6 +41,16 @@ const wearRank = async (id: string, username: string, title: string): Promise<vo
   }
 };
 
+/** Looks up an explorer's Snoovatar once, so others can see it on the map. Never blocks the game. */
+const learnAvatar = async (name: string): Promise<void> => {
+  try {
+    if (await avatarKnown(redis, name)) return;
+    await rememberAvatar(redis, name, (await reddit.getSnoovatarUrl(name)) ?? null);
+  } catch (error) {
+    console.error('snoovatar lookup failed', error);
+  }
+};
+
 api.get('/summary', async (c) => {
   try {
     return c.json(await getSummary(redis, await currentPlayer(), Date.now()));
@@ -48,10 +62,29 @@ api.get('/summary', async (c) => {
 
 api.get('/session', async (c) => {
   try {
-    return c.json(await getSession(redis, await currentPlayer(), Date.now()));
+    const player = await currentPlayer();
+    if (player.id) await learnAvatar(player.name);
+    return c.json(await getSession(redis, player, Date.now()));
   } catch (error) {
     console.error('session failed', error);
     return c.json(fail('Could not open the cave. Try again in a moment.'), 500);
+  }
+});
+
+api.get('/recap', async (c) => {
+  try {
+    const now = Date.now();
+    const week = Number(context.postData?.week ?? caveDate(now).week);
+    const recap = await getRecap(redis, week, now);
+    const today = await redis.hGet('posts', String(caveDate(now).dayNum));
+    if (today && today !== 'pending' && context.subredditName) {
+      recap.todayUrl = `https://www.reddit.com/r/${context.subredditName}/comments/${today}`;
+    }
+    return c.json(recap);
+  } catch (error) {
+    if (error instanceof GameError) return c.json(fail(error.message), 400);
+    console.error('recap failed', error);
+    return c.json(fail('The map would not unroll. Try again in a moment.'), 500);
   }
 });
 

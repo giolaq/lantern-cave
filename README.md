@@ -11,8 +11,16 @@ A daily game for Reddit, built on Devvit Web. Everyone in the subreddit explores
 5. Oil flasks give +5 light, once per explorer.
 6. Each day has three **deeds**: find the relic, plus two that rotate (light 20 tiles, pick up a flask, reach the bottom of the region, leave a sign). The diamonds under the region name track them.
 7. Leave one **sign** a day from a fixed list of phrases ("Relic this way", "Dead end"...). Other explorers can **kindle** it: they get +1 light, you get score.
-8. Other explorers' lanterns show where they stopped today, and walking someone's trail tells you whose it is.
-9. When your light runs out, or when you tap **End descent**, you get the day's result: tiles you lit, deeds, streak, weekly rank, your all-time rank title, and how much of the cave the community has mapped. One tap posts it as a comment on the day's post.
+8. Other explorers show up on the map as their Snoovatars, standing where they stopped today. Walking someone's trail tells you whose it is.
+9. When your light runs out, or when you tap **End descent**, you get the day's result: tiles you lit, deeds, streak, weekly rank, your all-time rank title, and how much of the cave the community has mapped. One tap posts it as a comment on the day's post, as a small emoji card that never gives away where anything is:
+
+   ```
+   🏮 Lantern · Day 3 · The Flooded Gallery
+   🟨🟨🟨🟨🟨🟨🟨⬛⬛⬛ 21 tiles lit
+   💎👣⬜ 2/3 deeds · relic found
+   🔥 5-day streak · Torchbearer · 🗺️ 42% mapped together
+   ```
+10. On Monday, when a new cave opens, the old one gets a **map post**: the whole week's shared map lighting up region by region, who found each relic, the top explorers and the most-kindled sign. Moderators can also post **the map so far** at any time from the subreddit menu.
 
 Lifetime tiles earn rank titles (Wanderer, Torchbearer, Pathfinder, Cartographer, Deepwalker, Lamplighter), shown as your user flair in the subreddit.
 
@@ -26,12 +34,15 @@ A new region of the cave opens every day at 00:00 UTC. A new cave starts every M
 - Relics, oil flasks, a weekly leaderboard and daily streaks.
 - An inline splash screen with live community progress.
 - One post per day, created by the scheduler, the install trigger, or the moderator menu.
+- A weekly map post (and a moderator "map so far" post) with a replay of the week, relic finders and top explorers.
+- Snoovatars on the map, the leaderboard and the map post. Players without one get a hooded figure.
+- A first-visit marker that points at the nearest dark tile, so the first tap teaches the core rule.
 
 - Deeds, signs and kindling, rank titles with user flair, and posting your result as a comment.
 - A 2.5D isometric renderer with lantern shadows, a look for each region (crystals, pools, mushrooms, cave paintings) and synthesised sound with a mute button.
 - Touch controls and layouts for phones (portrait and landscape), tablets and dual-screen foldables.
 
-Not built yet: Snoovatars on the map, realtime updates, the Sunday recap post, and Journeys events.
+Not built yet: realtime updates and Journeys events (the Devvit 0.15 SDK has no public Journeys API).
 
 ## Themes
 
@@ -58,6 +69,7 @@ To preview the other themes, type `biome` or tap the region name five times. Thi
 | `src/client/game.*` | The canvas game (expanded view) |
 | `src/client/sound.ts` | Synthesised sound effects |
 | `src/client/splash.*` | The inline post view |
+| `src/client/recap.*` | The weekly map post |
 | `tools/preview.ts` | Local preview server with an in-memory store |
 
 ## Run it
@@ -78,7 +90,7 @@ npm run build
 npm run preview -- --seed-crowd
 ```
 
-Open `http://localhost:5173/game.html`. Add `?user=name` to play as someone else, or `?user=anon` to see the logged-out view. `--seed-crowd` adds six simulated explorers so the map has trails and signs; leave it off to see an untouched cave. Open `/preview/near-relic?user=name` to walk that explorer next to today's relic. Shared results are printed to the server log instead of posted.
+Open `http://localhost:5173/game.html`. Add `?user=name` to play as someone else, or `?user=anon` to see the logged-out view. `--seed-crowd` adds six simulated explorers so the map has trails and signs; leave it off to see an untouched cave. Open `/preview/near-relic?user=name` to walk that explorer next to today's relic. Shared results are printed to the server log instead of posted. Open `http://localhost:5173/recap.html` to see the map post for the current week; the simulated explorers get stand-in Snoovatars.
 
 ### Play on Reddit
 
