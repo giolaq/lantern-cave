@@ -1,13 +1,58 @@
 import assert from 'node:assert/strict';
-import { test } from 'node:test';
+import { after, before, test } from 'node:test';
+import { spawn } from 'node:child_process';
 
-// Test the preview server's JSON error handling.
-// The server must be running on localhost:5173 before running this test.
+// Self-contained test: starts the preview server on an ephemeral port, runs tests, shuts it down.
 
-const BASE_URL = 'http://localhost:5173';
+let serverProcess: ReturnType<typeof spawn> | null = null;
+let serverPort: number;
+
+before(async () => {
+  // Start the preview server on a random free port
+  await new Promise<void>((resolve, reject) => {
+    serverProcess = spawn('node', [
+      '--experimental-strip-types',
+      '--no-warnings=ExperimentalWarning',
+      'tools/preview.ts',
+    ], {
+      env: { ...process.env, PORT: '0' },
+      cwd: import.meta.dirname + '/..',
+    });
+
+    let output = '';
+    const timeout = setTimeout(() => reject(new Error('Server start timeout')), 10000);
+
+    serverProcess.stdout?.on('data', (data) => {
+      output += data.toString();
+      // Parse "Lantern preview: http://localhost:PORT/game.html"
+      const match = output.match(/http:\/\/localhost:(\d+)\//);
+      if (match) {
+        serverPort = Number(match[1]);
+        clearTimeout(timeout);
+        // Give server a moment to be fully ready
+        setTimeout(resolve, 100);
+      }
+    });
+
+    serverProcess.stderr?.on('data', (data) => {
+      console.error('Server stderr:', data.toString());
+    });
+
+    serverProcess.on('error', (err) => {
+      clearTimeout(timeout);
+      reject(err);
+    });
+  });
+});
+
+after(() => {
+  if (serverProcess) {
+    serverProcess.kill();
+  }
+});
 
 const post = async (path: string, body: string): Promise<{ status: number; json: unknown }> => {
-  const res = await fetch(`${BASE_URL}${path}`, {
+  const res = await fetch(`http://localhost:${serverPort}${path}`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body,
@@ -44,6 +89,47 @@ test('JSON null instead of object returns 400', async () => {
   const { status, json } = await post('/api/step', 'null');
   assert.equal(status, 400);
   assert.deepEqual(json, { type: 'error', message: 'Request body must be a JSON object' });
+});
+
+test('path field as string returns 400', async () => {
+  const { status, json } = await post('/api/step', '{"path": "not-an-array"}');
+  assert.equal(status, 400);
+  assert.deepEqual(json, { type: 'error', message: 'Field "path" must be an array' });
+});
+
+test('path field as number returns 400', async () => {
+  const { status, json } = await post('/api/step', '{"path": 123}');
+  assert.equal(status, 400);
+  assert.deepEqual(json, { type: 'error', message: 'Field "path" must be an array' });
+});
+
+test('path field as object returns 400', async () => {
+  const { status, json } = await post('/api/step', '{"path": {"invalid": true}}');
+  assert.equal(status, 400);
+  assert.deepEqual(json, { type: 'error', message: 'Field "path" must be an array' });
+});
+
+test('path with non-numeric elements is accepted (game logic handles it)', async () => {
+  // The game logic accepts arrays but validates the contents itself
+  const { status, json } = await post('/api/step', '{"path": ["not", "numbers"]}');
+  assert.equal(status, 200);
+  assert.equal((json as { type?: string })?.type, 'step');
+});
+
+test('phrase as string is handled by game logic', async () => {
+  // Game logic returns 400 with its own error message for invalid phrase values
+  const { status, json } = await post('/api/sign', '{"phrase": "not-a-number"}');
+  assert.equal(status, 400);
+  assert.equal((json as { type?: string })?.type, 'error');
+  // Game logic handles validation, just verify it doesn't crash
+});
+
+test('idx as string is handled by game logic', async () => {
+  // Game logic returns 400 with its own error message for invalid idx values
+  const { status, json } = await post('/api/kindle', '{"idx": "not-a-number"}');
+  assert.equal(status, 400);
+  assert.equal((json as { type?: string })?.type, 'error');
+  // Game logic handles validation, just verify it doesn't crash
 });
 
 test('empty body is accepted (defaults to empty object)', async () => {

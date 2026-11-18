@@ -223,6 +223,13 @@ const server = createServer(async (req, res) => {
         }
         throw error;
       }
+      // Validate field types
+      if (body.path !== undefined && !Array.isArray(body.path)) {
+        return send(400, {
+          type: 'error',
+          message: 'Field "path" must be an array',
+        });
+      }
       const who = { id: player.id, name: player.name };
       // Locally everyone counts as a moderator.
       if (url.pathname === '/api/refill')
@@ -267,6 +274,8 @@ const server = createServer(async (req, res) => {
 });
 
 if (process.argv.includes('--seed-crowd')) await seedCrowd();
-server.listen(port, () =>
-  console.log(`Lantern preview: http://localhost:${port}/game.html`)
-);
+server.listen(port, () => {
+  const addr = server.address();
+  const actualPort = typeof addr === 'object' && addr ? addr.port : port;
+  console.log(`Lantern preview: http://localhost:${actualPort}/game.html`);
+});
