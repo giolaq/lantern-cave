@@ -2,17 +2,25 @@
 
 Draft for Reddit's Game of the Day hackathon (Devpost). Submissions close **Tuesday 8 December 2026, 6:00 pm PT**. Nothing here has been submitted.
 
-## Checklist
+## Rehearsal on 18 November 2026
 
-- [ ] `devvit upload` and note the app link: `https://developers.reddit.com/apps/lantern-cave`
-- [ ] Public test subreddit with fewer than 200 members; install the app (the install trigger posts day 1)
-- [ ] 10–20 real players for at least 5 days, so judges find a half-mapped cave with real signs
-- [ ] Moderator menu → "Lantern: post the map so far" once there is something to show
-- [ ] Test inside the Reddit app on iOS and Android (Snoovatars, sound, end of descent)
-- [ ] Record the video (under 60 seconds; judges may stop at one minute), upload to YouTube as public
-- [ ] Paste the description below into Devpost, plus links to the subreddit, today's post and the map post
-- [ ] Optional: public repo link, developer feedback survey (separate $200 prize)
-- [ ] Submit by 7 December, a day early
+The public reading checks below are recorded in [issue #15](https://github.com/giolaq/lantern-cave/issues/15). The playable post’s installed revision is unconfirmed.
+
+| Entry link                                                                                                                             | Rehearsal result                                                                                                       |
+| -------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
+| [Test subreddit](https://www.reddit.com/r/lantern_cave_dev/)                                                                           | Opened while signed out. The subreddit lists Lantern as installed.                                                     |
+| [Day 3 demo post · The Flooded Gallery](https://www.reddit.com/r/lantern_cave_dev/comments/1xz0h7t/lantern_day_3_the_flooded_gallery/) | The post opened while signed out. Signed-in play, sharing and reopening on this exact permalink remain to be verified. |
+| [Devvit listing](https://developers.reddit.com/apps/lantern-cave)                                                                      | The listing URL responded, but its app details require permission. Check access with the intended reviewer account.    |
+| Populated map recap (supporting evidence)                                                                                              | A verified permalink is still needed.                                                                                  |
+
+The repository check used main at [f6cf23d](https://github.com/giolaq/lantern-cave/commit/f6cf23d). The README’s entry button, light costs, signs, result card and weekly map match that revision. It includes first-move hints. Open pull requests describe proposed changes. Before using the copy below, check it against the build served by the demo post.
+
+## Remaining checks for the submission owner
+
+- [ ] From a non-moderator account, follow the demo permalink on desktop and in the iOS and Android Reddit clients. Walk, reopen, check saved light and position, and verify one result comment. Recheck the same link after a daily reset and a Monday rollover. [Demo verification](https://github.com/giolaq/lantern-cave/issues/6)
+- [ ] Run the proposed five-day playtest with 10–20 players. Record actual participation, session length and whether players recognize shared trails. Add an existing populated recap permalink once verified. [Playtest](https://github.com/giolaq/lantern-cave/issues/7)
+- [ ] Check the final README and description against the playable build, including the button labels, first move, flair, Snoovatars and results. Confirm all required links are accessible to judges.
+- [ ] Assemble the description, app listing, test subreddit, playable post and root README for owner review by 7 December. The video and public repository link are optional. [Official submission requirements](https://redditgameofday2026.devpost.com/rules)
 
 ## Tagline
 
@@ -24,7 +32,7 @@ Every day your subreddit lights a little more of a cave none of you can map alon
 
 Each day you get one lantern of light. Stepping into the dark burns it; walking trails that anyone has already lit is free. So the cave gets easier the more people play: your few steps today become someone else's free road tomorrow. A new region opens every day at 00:00 UTC, and every Monday a brand-new cave begins.
 
-**The daily loop (2–3 minutes)**
+**The daily loop**
 
 - Tap a tile to walk. A marker on your first visit points at the nearest dark tile, so the first tap teaches the rule.
 - Your lantern's flame leans toward today's relic. Find it first and your name is on it for the week.
@@ -34,10 +42,10 @@ Each day you get one lantern of light. Stepping into the dark burns it; walking 
 
 **Built for Reddit communities**
 
-- One shared map per subreddit. Everyone's trails, signs and stopping places are visible to everyone.
+- One shared map per subreddit. Walk the trails explorers have opened and discover their signs as the cave comes into view.
 - Snoovatars stand on the map where other explorers stopped, and appear on the leaderboard and the weekly map post.
-- Rank titles (Wanderer → Lamplighter) are worn as user flair in the subreddit.
-- Result cards are comments, so every player's day adds to the post's discussion.
+- Players earn rank titles from Wanderer to Lamplighter. The game can display those titles as subreddit flair.
+- Explorers can share one result card per day as a comment on the game post.
 - On Monday a **map post** replays the whole week's cave lighting up region by region, with who found each relic, the top explorers and the most-kindled sign.
 
 **Fresh every day**
@@ -54,7 +62,7 @@ Each day you get one lantern of light. Stepping into the dark burns it; walking 
 
 **New during the hackathon:** the whole project was created after 11 November 2026 (first commit 13 November).
 
-## Video script (55 seconds)
+## Optional video script (55 seconds)
 
 | Time   | Shot                                                                          | Voice-over / caption                                                              |
 | ------ | ----------------------------------------------------------------------------- | --------------------------------------------------------------------------------- |
@@ -63,10 +71,10 @@ Each day you get one lantern of light. Stepping into the dark burns it; walking 
 | 14–22s | Walk a lit trail past another explorer's Snoovatar; "u/… lit this trail" tip  | "So every step you take becomes someone else's free road."                        |
 | 22–30s | Flame leaning, then the relic found with the flash and "+10"                  | "Your lantern leans toward the relic. Find it first and it's yours for the week." |
 | 30–37s | Kindle someone's sign; leave your own                                         | "Leave signs. Thank others by kindling theirs."                                   |
-| 37–45s | Result card → post to comments; cut to the comment thread full of emoji cards | "When your light runs out, your day becomes a comment."                           |
+| 37–45s | Result card → post to comments; cut to the comment thread full of emoji cards | "Share your day in a comment, without giving away the route."                     |
 | 45–55s | Map post: the week replays region by region, relic finders with Snoovatars    | "And every Monday, the map shows what we lit together. Lantern."                  |
 
-## Screenshots to attach
+## Optional screenshots
 
 1. The post card in the feed (splash)
 2. First visit with the marker
