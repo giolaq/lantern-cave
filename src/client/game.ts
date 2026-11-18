@@ -1273,17 +1273,22 @@ const firstStepTile = (): number | null => {
   return best;
 };
 
-const draw = (now: number): void => {
+const motionPreference = window.matchMedia('(prefers-reduced-motion: reduce)');
+
+const draw = (frameTime: number): void => {
   requestAnimationFrame(draw);
   if (!session) return;
-  const dt = Math.min(64, now - (lastFrame || now));
-  lastFrame = now;
+  const reduced = motionPreference.matches;
+  // Keep ambient art still. Timed events use the real clock so they expire.
+  const ambientTime = reduced ? 0 : frameTime;
+  const dt = Math.min(64, frameTime - (lastFrame || frameTime));
+  lastFrame = frameTime;
 
   // Lantern position along the current walk.
   let bob = 0;
   let stride = 0;
-  if (walk) {
-    const t = (now - walk.startedAt) / STEP_MS;
+  if (walk && !reduced) {
+    const t = (frameTime - walk.startedAt) / STEP_MS;
     const n = Math.min(walk.path.length - 1, Math.floor(t));
     const frac = Math.min(1, t - n);
     const a = n === 0 ? walk.from : (walk.path[n - 1] as number);
@@ -1297,13 +1302,13 @@ const draw = (now: number): void => {
   }
   // A dragged view drifts back to the explorer once they start walking.
   if (walk || pointers.size === 0) {
-    const back = walk ? 0.2 : 0;
+    const back = walk ? (reduced ? 1 : 0.2) : 0;
     panX -= panX * back;
     panY -= panY * back;
   }
   if (pointers.size === 0) {
-    camX += (drawX + panX - camX) * 0.12;
-    camY += (drawY + panY - camY) * 0.12;
+    camX += (drawX + panX - camX) * (reduced ? 1 : 0.12);
+    camY += (drawY + panY - camY) * (reduced ? 1 : 0.12);
   }
 
   const deep = ctx.createRadialGradient(
@@ -1319,14 +1324,15 @@ const draw = (now: number): void => {
   ctx.fillStyle = deep;
   ctx.fillRect(0, 0, viewW, viewH);
 
-  const flicker = 0.94 + 0.06 * Math.sin(now / 130) * Math.sin(now / 47);
+  const flicker =
+    0.94 + 0.06 * Math.sin(ambientTime / 130) * Math.sin(ambientTime / 47);
   const reach = light > 0 ? 5.4 : 3.2;
   const ox = centerX - ((camX - camY) * tw) / 2;
   const oy = viewH / 2 + offY - ((camX + camY) * th) / 2;
   const isoX = (x: number, y: number): number => ox + ((x - y) * tw) / 2;
   const isoY = (x: number, y: number): number => oy + ((x + y) * th) / 2;
   const ageOf = (i: number): number =>
-    Math.min(1, (now - (seenAt.get(i) ?? 0)) / 650);
+    reduced ? 1 : Math.min(1, (frameTime - (seenAt.get(i) ?? 0)) / 650);
 
   /** Lantern light on a tile, 0..1. Rock in the way casts a shadow. */
   const lightAt = (i: number, x: number, y: number): number => {
@@ -1349,7 +1355,7 @@ const draw = (now: number): void => {
       }
     }
     const was = shade.get(i) ?? clear;
-    const eased = was + (clear - was) * Math.min(1, dt / 140);
+    const eased = reduced ? clear : was + (clear - was) * Math.min(1, dt / 140);
     shade.set(i, eased);
     return (1 - dist / reach) * flicker * eased;
   };
@@ -1523,7 +1529,7 @@ const draw = (now: number): void => {
           Math.min(1, 0.35 + lit)
         );
         ctx.fill();
-        const ripple = (now / 1800 + g * 5) % 1;
+        const ripple = (ambientTime / 1800 + g * 5) % 1;
         ctx.strokeStyle = rgba(
           tint([190, 220, 255], accent, 0.3),
           (1 - ripple) * 0.35 * lit
@@ -1573,7 +1579,7 @@ const draw = (now: number): void => {
           ctx.lineTo(isoX(x, y + 1), isoY(x, y + 1));
           ctx.stroke();
         }
-        const pulse = 0.75 + 0.25 * Math.sin(now / 600 + g * 6.28);
+        const pulse = 0.75 + 0.25 * Math.sin(ambientTime / 600 + g * 6.28);
         const r = tw * (own ? 0.06 : 0.04);
         ctx.fillStyle = rgba(accent, glow * 0.2 * pulse);
         ellipse(cx, cy, r * 2.8, r * 1.4);
@@ -1598,7 +1604,7 @@ const draw = (now: number): void => {
       const last = n === steps.length - 1;
       if (last) {
         ctx.strokeStyle = `rgba(255,214,150,${
-          0.55 + 0.25 * Math.sin(now / 200)
+          0.55 + 0.25 * Math.sin(ambientTime / 200)
         })`;
         ctx.lineWidth = 1.5;
         diamond(cx, cy, tw * 0.86, th * 0.86);
@@ -1626,7 +1632,7 @@ const draw = (now: number): void => {
       const y = idxY(pos) + dy;
       if (x < 0 || y < 0 || x >= CAVE_W || y >= CAVE_H) continue;
       if (kind.get(toIdx(x, y)) !== FLOOR) continue;
-      const beat = (now / 900) % 1;
+      const beat = (ambientTime / 900) % 1;
       ctx.strokeStyle = `rgba(255,214,150,${(1 - beat) * 0.8})`;
       ctx.lineWidth = 1.5;
       diamond(
@@ -1642,8 +1648,8 @@ const draw = (now: number): void => {
   // Rings spreading over the floor from pickups.
   for (let n = rings.length - 1; n >= 0; n--) {
     const ring = rings[n] as Ring;
-    const t = (now - ring.born) / (ring.big ? 1100 : 600);
-    if (t >= 1) {
+    const t = (frameTime - ring.born) / (ring.big ? 1100 : 600);
+    if (reduced || t >= 1) {
       rings.splice(n, 1);
       continue;
     }
@@ -1755,7 +1761,7 @@ const draw = (now: number): void => {
             if (k < 0.45) continue;
             const blink =
               k > 0.9
-                ? Math.sin(now / (260 + k * 500) + k * 40) > 0
+                ? Math.sin(ambientTime / (260 + k * 500) + k * 40) > 0
                   ? 1
                   : 0.15
                 : 1;
@@ -1946,7 +1952,7 @@ const draw = (now: number): void => {
       ctx.moveTo(tx - tw * 0.06, ty - mast * 0.6);
       ctx.lineTo(tx + tw * 0.06, ty - mast * 0.6);
       ctx.stroke();
-      const on = Math.sin(now / 500 + g * 30) > -0.3;
+      const on = Math.sin(ambientTime / 500 + g * 30) > -0.3;
       if (on) {
         ctx.globalCompositeOperation = 'lighter';
         ctx.fillStyle = rgba(accent, 0.25 * alpha);
@@ -1963,7 +1969,7 @@ const draw = (now: number): void => {
       const ty = cy - h + (g - 0.8) * th * 0.5;
       if (flora.top === 'crystal') {
         // Shards that hold a little light of their own, even far from the lantern.
-        const own = 0.55 + 0.25 * Math.sin(now / 700 + g * 30);
+        const own = 0.55 + 0.25 * Math.sin(ambientTime / 700 + g * 30);
         const bright = Math.min(1, own + near);
         ctx.globalCompositeOperation = 'lighter';
         ctx.fillStyle = rgba(accent, 0.1 * bright * alpha);
@@ -2023,7 +2029,7 @@ const draw = (now: number): void => {
     const near = floorLight.get(i) ?? 0;
     const cx = isoX(x, y) + (g > 0.5 ? 1 : -1) * tw * 0.26;
     const cy = isoY(x, y) - th * 0.02;
-    const glow = 0.5 + 0.2 * Math.sin(now / 900 + g * 20);
+    const glow = 0.5 + 0.2 * Math.sin(ambientTime / 900 + g * 20);
     ctx.globalCompositeOperation = 'lighter';
     ctx.fillStyle = rgba(accent, 0.09 * glow);
     ellipse(cx, cy - tw * 0.08, tw * 0.2, tw * 0.16);
@@ -2051,12 +2057,14 @@ const draw = (now: number): void => {
     const cx = isoX(x, y);
     const cy = isoY(x, y);
     const s = tw * 0.085;
-    const hoverY = Math.sin(now / 420 + x) * th * 0.05 - th * 0.08;
+    const hoverY = Math.sin(ambientTime / 420 + x) * th * 0.05 - th * 0.08;
     ctx.fillStyle = 'rgba(0,0,0,0.4)';
     ellipse(cx, cy + th * 0.06, s * 1.5, s * 0.7);
     ctx.fill();
     ctx.globalCompositeOperation = 'lighter';
-    ctx.fillStyle = `rgba(242,176,74,${0.14 + 0.06 * Math.sin(now / 300)})`;
+    ctx.fillStyle = `rgba(242,176,74,${
+      0.14 + 0.06 * Math.sin(ambientTime / 300)
+    })`;
     ellipse(cx, cy - s * 1.4 + hoverY, s * 3.4, s * 3.4);
     ctx.fill();
     ctx.globalCompositeOperation = 'source-over';
@@ -2080,9 +2088,9 @@ const draw = (now: number): void => {
     const cx = isoX(x, y);
     const cy = isoY(x, y);
     const a = accentOf(r.region);
-    const pulse = r.foundBy ? 0 : 0.5 + 0.5 * Math.sin(now / 320);
+    const pulse = r.foundBy ? 0 : 0.5 + 0.5 * Math.sin(ambientTime / 320);
     const s = tw * 0.13;
-    const lift = th * 0.9 + Math.sin(now / 520) * th * 0.12;
+    const lift = th * 0.9 + Math.sin(ambientTime / 520) * th * 0.12;
     ctx.strokeStyle = rgba(a, 0.25 + 0.5 * pulse);
     ctx.lineWidth = 1.5;
     ellipse(cx, cy, tw * (0.28 + pulse * 0.1), th * (0.28 + pulse * 0.1));
@@ -2118,7 +2126,7 @@ const draw = (now: number): void => {
     }
     ctx.globalCompositeOperation = 'source-over';
     // A slowly turning crystal: the two visible halves catch light differently.
-    const spin = Math.cos(now / 700) * 0.75;
+    const spin = Math.cos(ambientTime / 700) * 0.75;
     const top = cy - lift - s * 1.3;
     const bottom = cy - lift + s * 1.3;
     const mid = cy - lift;
@@ -2195,7 +2203,7 @@ const draw = (now: number): void => {
       const size =
         u *
         Math.min(0.2, 0.09 + s.kindles * 0.025) *
-        (0.9 + 0.1 * Math.sin(now / 110 + x));
+        (0.9 + 0.1 * Math.sin(ambientTime / 110 + x));
       ctx.globalCompositeOperation = 'lighter';
       ctx.fillStyle = 'rgba(255,170,70,0.25)';
       ellipse(cx, fy - size * 0.4, size * 2.4, size * 2.4);
@@ -2207,7 +2215,7 @@ const draw = (now: number): void => {
       ctx.quadraticCurveTo(
         cx - size * 0.8,
         fy - size,
-        cx + Math.sin(now / 200 + x) * size * 0.3,
+        cx + Math.sin(ambientTime / 200 + x) * size * 0.3,
         fy - size * 1.9
       );
       ctx.quadraticCurveTo(cx + size * 0.8, fy - size, cx + size * 0.6, fy);
@@ -2233,7 +2241,7 @@ const draw = (now: number): void => {
     const cx = isoX(x, y) + tw * 0.12;
     const cy = isoY(x, y) + th * 0.08;
     const u = tw * 0.5;
-    const sway = Math.sin(now / 800 + x * 3) * u * 0.02;
+    const sway = Math.sin(ambientTime / 800 + x * 3) * u * 0.02;
     ctx.fillStyle = 'rgba(0,0,0,0.35)';
     ellipse(cx, cy, tw * 0.13, th * 0.13);
     ctx.fill();
@@ -2275,7 +2283,7 @@ const draw = (now: number): void => {
     const halo = ctx.createRadialGradient(lx, ly, 0, lx, ly, tw * 0.5);
     halo.addColorStop(
       0,
-      `rgba(150,200,255,${0.3 + 0.06 * Math.sin(now / 240 + x)})`
+      `rgba(150,200,255,${0.3 + 0.06 * Math.sin(ambientTime / 240 + x)})`
     );
     halo.addColorStop(1, 'rgba(150,200,255,0)');
     ctx.fillStyle = halo;
@@ -2378,7 +2386,7 @@ const draw = (now: number): void => {
 
     // Arm and lantern, held out to the side the explorer is walking.
     lampX = fx + f * u * 0.32;
-    lampY = py - u * 0.34 + Math.sin(now / 380) * u * 0.012;
+    lampY = py - u * 0.34 + Math.sin(ambientTime / 380) * u * 0.012;
     ctx.strokeStyle = '#1a1e2a';
     ctx.lineWidth = Math.max(2, u * 0.08);
     ctx.lineCap = 'round';
@@ -2396,7 +2404,7 @@ const draw = (now: number): void => {
     const len = Math.hypot(lx, ly) || 1;
     lx /= len;
     ly /= len;
-    const sway = Math.sin(now / 210) * 0.08;
+    const sway = Math.sin(ambientTime / 210) * 0.08;
     const pull = hint.near ? 0.5 : 0.32;
     const tipX = lampX + (lx * pull + sway) * k;
     const tipY = lampY - k * 0.42 + ly * pull * k * 0.6;
@@ -2499,12 +2507,13 @@ const draw = (now: number): void => {
   if (firstStep !== null && !hover) {
     const fx = isoX(idxX(firstStep), idxY(firstStep));
     const fy = isoY(idxX(firstStep), idxY(firstStep));
-    const pulse = 0.5 + 0.5 * Math.sin(now / 260);
+    const pulse = 0.5 + 0.5 * Math.sin(ambientTime / 260);
     ctx.strokeStyle = `rgba(255,214,150,${0.55 + 0.4 * pulse})`;
     ctx.lineWidth = 2;
     diamond(fx, fy, tw * (0.8 + 0.12 * pulse), th * (0.8 + 0.12 * pulse));
     ctx.stroke();
-    const ay = fy - th * 0.9 - Math.abs(Math.sin(now / 320)) * th * 0.35;
+    const ay =
+      fy - th * 0.9 - Math.abs(Math.sin(ambientTime / 320)) * th * 0.35;
     ctx.fillStyle = '#ffd28a';
     ctx.beginPath();
     ctx.moveTo(fx, ay);
@@ -2594,6 +2603,7 @@ const draw = (now: number): void => {
     ctx.fillRect(lampX - tw * 0.7, lampY - tw * 0.7, tw * 1.4, tw * 1.4);
   }
   for (const m of motes) {
+    if (reduced) break;
     m.z +=
       m.v *
       dt *
@@ -2606,14 +2616,17 @@ const draw = (now: number): void => {
     const dist = Math.hypot(m.x, m.y);
     const mx =
       isoX(drawX + m.x, drawY + m.y) +
-      Math.sin(now / 900 + m.s * 9) * tw * 0.08;
+      Math.sin(ambientTime / 900 + m.s * 9) * tw * 0.08;
     const my = isoY(drawX + m.x, drawY + m.y) - m.z * wh * 2.2;
     if (look.mote === 'firefly') {
       // Fireflies glow on their own, so they show beyond the lantern too.
-      const blink = Math.max(0, Math.sin(now / (500 + m.s * 700) + m.s * 40));
+      const blink = Math.max(
+        0,
+        Math.sin(ambientTime / (500 + m.s * 700) + m.s * 40)
+      );
       const a = blink * Math.sin(m.z * Math.PI) * Math.max(0, 1 - dist / 6);
       if (a <= 0.02) continue;
-      const fx = mx + Math.sin(now / 1300 + m.s * 20) * tw * 0.3;
+      const fx = mx + Math.sin(ambientTime / 1300 + m.s * 20) * tw * 0.3;
       ctx.fillStyle = `rgba(200,255,120,${a * 0.25})`;
       ellipse(fx, my, 5 + m.s * 3, 5 + m.s * 3);
       ctx.fill();
@@ -2627,7 +2640,8 @@ const draw = (now: number): void => {
     if (near <= 0) continue;
     if (look.mote === 'pixel') {
       // Bits of data floating up, now and then glitching sideways.
-      const glitch = Math.sin(now / 90 + m.s * 50) > 0.97 ? tw * 0.1 : 0;
+      const glitch =
+        Math.sin(ambientTime / 90 + m.s * 50) > 0.97 ? tw * 0.1 : 0;
       ctx.fillStyle = rgba(
         accentOf(regionOf(pos)),
         near * Math.sin(m.z * Math.PI) * 0.85
@@ -2644,9 +2658,9 @@ const draw = (now: number): void => {
   // Sparks from freshly lit tiles and pickups.
   for (let n = sparks.length - 1; n >= 0; n--) {
     const p = sparks[n] as Spark;
-    const t = (now - p.born) / p.life;
+    const t = (frameTime - p.born) / p.life;
     if (t < 0) continue;
-    if (t >= 1) {
+    if (reduced || t >= 1) {
       sparks.splice(n, 1);
       continue;
     }
@@ -2667,8 +2681,8 @@ const draw = (now: number): void => {
   ctx.globalCompositeOperation = 'source-over';
 
   // A relic lights the whole chamber for a moment.
-  const flash = 1 - (now - flashAt) / 700;
-  if (flash > 0) {
+  const flash = 1 - (frameTime - flashAt) / 700;
+  if (!reduced && flash > 0) {
     ctx.fillStyle = `rgba(255,236,200,${flash * flash * 0.28})`;
     ctx.fillRect(0, 0, viewW, viewH);
   }
@@ -2676,7 +2690,7 @@ const draw = (now: number): void => {
   // Numbers that rise from where something happened.
   for (let n = floaters.length - 1; n >= 0; n--) {
     const fl = floaters[n] as Floater;
-    const t = (now - fl.born) / 1500;
+    const t = (frameTime - fl.born) / 1500;
     if (t < 0) continue;
     if (t >= 1) {
       floaters.splice(n, 1);
@@ -2691,7 +2705,7 @@ const draw = (now: number): void => {
     const fy =
       isoY(fl.x, fl.y) -
       wh * 1.5 -
-      ease(t) * th * 1.6 -
+      (reduced ? 0 : ease(t) * th * 1.6) -
       fl.row * Math.max(16, tw * 0.28);
     ctx.lineWidth = 3.5;
     ctx.strokeStyle = 'rgba(6,8,13,0.85)';
