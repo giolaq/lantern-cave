@@ -216,21 +216,10 @@
       >
         <div class="card-kicker" id="card-kicker"></div>
         <h1 class="card-title" id="card-title"></h1>
-        <div class="stats">
-          <div class="stat">
-            <div class="stat-num" id="st-tiles">0</div>
-            <div class="stat-label">tiles you lit today</div>
-          </div>
-          <div class="stat">
-            <div class="stat-num" id="st-streak">0</div>
-            <div class="stat-label">day streak</div>
-          </div>
-          <div class="stat">
-            <div class="stat-num" id="st-rank">–</div>
-            <div class="stat-label" id="st-rank-label">rank this week</div>
-          </div>
-        </div>
-        <ul class="card-deeds" id="card-deeds"></ul>
+        <p class="tiles-lit">
+          <strong id="st-tiles">0</strong>
+          <span id="st-tiles-label">tiles you lit today</span>
+        </p>
         <div class="mapped">
           <div class="mapped-row">
             <span>Cave mapped together</span><span id="mapped-pct">0%</span>
@@ -240,27 +229,42 @@
           </div>
           <div class="mapped-sub" id="mapped-sub"></div>
         </div>
-        <ol class="leaders" id="leaders"></ol>
-        <div class="title-row">
-          <div class="mapped-row">
-            <span id="title-name"></span><span id="title-next"></span>
-          </div>
-          <div class="mapped-bar">
-            <div class="mapped-fill title-fill" id="title-fill"></div>
-          </div>
-        </div>
         <p class="tomorrow" id="tomorrow"></p>
+        <button class="btn btn-primary" id="card-close" type="button">
+          Back to the map
+        </button>
+        <p class="share-note" id="share-note" role="status"></p>
         <div
           class="share-preview"
           id="share-preview"
-          aria-label="Your result comment"
+          aria-label="Snapshot preview"
         ></div>
-        <button class="btn btn-primary" id="share-btn" type="button">
-          Post my result in the comments
+        <button class="btn btn-wide" id="share-btn" type="button">
+          Post snapshot to comments
         </button>
-        <button class="btn btn-wide" id="card-close" type="button">
-          Back to the map
-        </button>
+        <details id="result-details">
+          <summary>Deeds, streak and weekly rank</summary>
+          <div class="stats">
+            <div class="stat">
+              <div class="stat-num" id="st-streak">0</div>
+              <div class="stat-label">day streak</div>
+            </div>
+            <div class="stat">
+              <div class="stat-num" id="st-rank">–</div>
+              <div class="stat-label" id="st-rank-label">rank this week</div>
+            </div>
+          </div>
+          <ul class="card-deeds" id="card-deeds"></ul>
+          <ol class="leaders" id="leaders"></ol>
+          <div class="title-row">
+            <div class="mapped-row">
+              <span id="title-name"></span><span id="title-next"></span>
+            </div>
+            <div class="mapped-bar">
+              <div class="mapped-fill title-fill" id="title-fill"></div>
+            </div>
+          </div>
+        </details>
       </section>
     </div>
 

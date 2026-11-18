@@ -242,9 +242,26 @@ body {
   font: italic 400 26px/1.15 var(--serif);
 }
 
+.tiles-lit strong {
+  color: var(--warm);
+  font-size: 24px;
+}
+
+.share-note,
+#result-details {
+  margin: 12px 0 8px;
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+#result-details summary {
+  padding: 8px 0;
+  cursor: pointer;
+}
+
 .stats {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(2, 1fr);
   gap: 8px;
 }
 
@@ -720,9 +737,6 @@ body {
   }
   .card {
     max-width: 640px;
-  }
-  .stats {
-    grid-template-columns: repeat(3, 1fr);
   }
 }
 

@@ -12,7 +12,7 @@ A daily game for Reddit, built on Devvit Web. Everyone in the subreddit explores
 6. Each day has three **deeds**: find the relic, plus two that rotate (light 20 tiles, pick up a flask, reach the bottom of the region, leave a sign). The diamonds under the region name track them.
 7. Leave one **sign** a day from a fixed list of phrases ("Relic this way", "Dead end"...). Other explorers can **kindle** it: they get +1 light, you get score.
 8. Other explorers show up on the map as their Snoovatars, standing where they stopped today. Walking someone's trail tells you whose it is.
-9. When your light runs out, or when you tap **End descent**, you get the day's result: tiles you lit, deeds, streak, weekly rank, your all-time rank title, and how much of the cave the community has mapped. One tap posts it as a comment on the day's post, as a small emoji card that never gives away where anything is:
+9. Tap **View progress** while you still have light, or **See today’s result** when it runs out. The card shows your tiles, the community’s map, and the next opening. Expand the details for deeds, streaks and ranks. Once you’ve walked, you can post one snapshot to the day’s comments. Later steps update the card while the posted snapshot stays the same. The emoji card keeps locations secret:
 
    ```
    🏮 Lantern · Day 3 · The Flooded Gallery

@@ -163,9 +163,11 @@ export type ResultResponse = {
   msToReset: number;
   deeds: DeedView[];
   title: RankView;
+  /** True once the player has saved activity for this descent and can share. */
+  started: boolean;
   /** True once today's result has been posted as a comment. */
   shared: boolean;
-  /** The comment that "Post my result" would write. */
+  /** The snapshot of current progress available to share. */
   shareText: string;
 };
 
