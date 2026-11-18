@@ -26,3 +26,31 @@ jobs:
       - run: npm ci
       - name: Check Prettier formatting
         run: npx prettier --check .
+
+  hooks-executable:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check git hooks are executable
+        run: |
+          non_executable_hooks=()
+          for hook in .githooks/*; do
+            if [ -f "$hook" ]; then
+              # Check git file mode (should be 100755 for executable)
+              mode=$(git ls-files -s "$hook" | awk '{print $1}')
+              if [ "$mode" != "100755" ]; then
+                non_executable_hooks+=("$hook (mode: $mode)")
+              fi
+            fi
+          done
+          
+          if [ ${#non_executable_hooks[@]} -gt 0 ]; then
+            echo "Error: The following git hooks are not executable:"
+            printf '  %s\n' "${non_executable_hooks[@]}"
+            echo ""
+            echo "Fix with: git update-index --chmod=+x .githooks/<hook-name>"
+            exit 1
+          fi
+          
+          echo "✓ All git hooks in .githooks/ are executable"
