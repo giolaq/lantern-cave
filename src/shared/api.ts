@@ -163,7 +163,7 @@ export type ResultResponse = {
   msToReset: number;
   deeds: DeedView[];
   title: RankView;
-  /** True after the first valid step today, when sharing becomes available. */
+  /** True once the player has saved activity for this descent and can share. */
   started: boolean;
   /** True once today's result has been posted as a comment. */
   shared: boolean;
