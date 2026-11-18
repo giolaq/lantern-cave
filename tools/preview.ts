@@ -204,13 +204,36 @@ const server = createServer(async (req, res) => {
         });
       let raw = '';
       for await (const chunk of req) raw += chunk;
-      const body = raw
-        ? (JSON.parse(raw) as {
-            path?: number[];
-            phrase?: number;
-            idx?: number;
-          })
-        : {};
+      let body: { path?: number[]; phrase?: number; idx?: number };
+      try {
+        const parsed = raw ? JSON.parse(raw) : {};
+        if (
+          typeof parsed !== 'object' ||
+          parsed === null ||
+          Array.isArray(parsed)
+        ) {
+          return send(400, {
+            type: 'error',
+            message: 'Request body must be a JSON object',
+          });
+        }
+        body = parsed;
+      } catch (error) {
+        if (error instanceof SyntaxError) {
+          return send(400, {
+            type: 'error',
+            message: 'Invalid JSON in request body',
+          });
+        }
+        throw error;
+      }
+      // Validate field types
+      if (body.path !== undefined && !Array.isArray(body.path)) {
+        return send(400, {
+          type: 'error',
+          message: 'Field "path" must be an array',
+        });
+      }
       const who = { id: player.id, name: player.name };
       // Locally everyone counts as a moderator.
       if (url.pathname === '/api/refill')
@@ -255,6 +278,8 @@ const server = createServer(async (req, res) => {
 });
 
 if (process.argv.includes('--seed-crowd')) await seedCrowd();
-server.listen(port, () =>
-  console.log(`Lantern preview: http://localhost:${port}/game.html`)
-);
+server.listen(port, () => {
+  const addr = server.address();
+  const actualPort = typeof addr === 'object' && addr ? addr.port : port;
+  console.log(`Lantern preview: http://localhost:${actualPort}/game.html`);
+});
