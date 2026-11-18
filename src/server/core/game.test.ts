@@ -334,6 +334,26 @@ test('signs are left once a day and kindling rewards both explorers', async () =
   assert.equal(await avatarKnown(store, 'bo'), true);
 });
 
+test('returning explorers see weekly thanks only for their own signs', async () => {
+  const store = createMemoryStore();
+  const reader = { id: 't2_reader', name: 'reader' };
+  const guest = { id: null, name: 'ada' };
+  const mondaySign = await placeSign(store, ada, 1, MONDAY);
+  assert.equal((await getSummary(store, ada, MONDAY)).signKindles, 0);
+  await kindleSign(store, bo, mondaySign.sign.idx, MONDAY);
+  await kindleSign(store, reader, mondaySign.sign.idx, MONDAY);
+  const tuesday = MONDAY + DAY;
+  const tuesdaySign = await placeSign(store, ada, 2, tuesday);
+  await kindleSign(store, bo, tuesdaySign.sign.idx, tuesday);
+  const shareBefore = (await getResult(store, ada, tuesday)).shareText;
+  for (let visit = 0; visit < 2; visit++)
+    assert.equal((await getSummary(store, ada, tuesday)).signKindles, 3);
+  assert.equal((await getSummary(store, bo, tuesday)).signKindles, 0);
+  assert.equal((await getSummary(store, guest, tuesday)).signKindles, 0);
+  assert.equal((await getResult(store, ada, tuesday)).shareText, shareBefore);
+  assert.equal((await getSummary(store, ada, MONDAY + 7 * DAY)).signKindles, 0);
+});
+
 test('deeds pay out once and feed the rank', async () => {
   const store = createMemoryStore();
   const date = caveDate(MONDAY);

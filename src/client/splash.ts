@@ -23,7 +23,12 @@ const load = async (): Promise<void> => {
     } of ${REGION_COUNT} · ${THEMES[s.theme].tagline}`;
     document.body.dataset.theme = s.theme;
     el('title').textContent = s.regionName;
-    el('blurb').textContent = s.regionBlurb;
+    el('blurb').textContent =
+      s.signKindles > 0
+        ? `Your signs earned ${s.signKindles} ${
+            s.signKindles === 1 ? 'kindle' : 'kindles'
+          } this week.`
+        : s.regionBlurb;
     const pct =
       s.community.total > 0
         ? Math.round((s.community.mapped / s.community.total) * 100)

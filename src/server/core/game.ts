@@ -851,6 +851,22 @@ export const claimFlair = async (
   return true;
 };
 
+/** Count thanks across this expedition’s signs without exposing their locations. */
+const signKindlesFor = async (
+  store: Store,
+  week: number,
+  authorId: string | null
+): Promise<number> => {
+  if (!authorId) return 0;
+  const signs = await store.hGetAll(keys.signs(week));
+  const fields = Object.entries(signs)
+    .filter(([, raw]) => parseSign(raw).id === authorId)
+    .map(([tile]) => tile);
+  if (fields.length === 0) return 0;
+  const counts = await store.hMGet(keys.kindles(week), fields);
+  return counts.reduce<number>((sum, count) => sum + Number(count ?? 0), 0);
+};
+
 export const getSummary = async (
   store: Store,
   player: Player,
@@ -860,15 +876,17 @@ export const getSummary = async (
   const cave = await caveOf(store, date.week);
   const theme = themeFor(date.dayNum);
   const region = regionInfo(theme, date.dayIdx);
-  const [community, streak, s, relicFoundBy, lifeTiles] = await Promise.all([
-    communityFor(store, cave, date),
-    streakFor(store, date, player.id),
-    loadDay(store, cave, date, player.id),
-    store.hGet(keys.relics(date.week), String(date.dayIdx)),
-    player.id
-      ? store.hGet(keys.life(player.id), 'tiles')
-      : Promise.resolve(undefined),
-  ]);
+  const [community, streak, s, relicFoundBy, lifeTiles, signKindles] =
+    await Promise.all([
+      communityFor(store, cave, date),
+      streakFor(store, date, player.id),
+      loadDay(store, cave, date, player.id),
+      store.hGet(keys.relics(date.week), String(date.dayIdx)),
+      player.id
+        ? store.hGet(keys.life(player.id), 'tiles')
+        : Promise.resolve(undefined),
+      signKindlesFor(store, date.week, player.id),
+    ]);
   return {
     type: 'summary',
     week: date.week,
@@ -882,6 +900,7 @@ export const getSummary = async (
     rankTitle: player.id ? rankFor(Number(lifeTiles ?? 0)).title : null,
     relicFoundBy: relicFoundBy ?? null,
     deedsDone: s.deeds.length,
+    signKindles,
     theme,
   };
 };
