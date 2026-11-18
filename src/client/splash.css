@@ -31,8 +31,11 @@ body {
   padding: 18px 22px;
   text-align: center;
   overflow: hidden;
-  background:
-    radial-gradient(60% 46% at 50% 30%, rgba(242, 176, 74, 0.2), rgba(242, 176, 74, 0) 70%),
+  background: radial-gradient(
+      60% 46% at 50% 30%,
+      rgba(242, 176, 74, 0.2),
+      rgba(242, 176, 74, 0) 70%
+    ),
     radial-gradient(120% 80% at 50% 120%, #141b2b, rgba(6, 8, 13, 0) 60%);
 }
 
@@ -41,7 +44,11 @@ body {
   height: 54px;
   margin-bottom: 10px;
   border-radius: 50%;
-  background: radial-gradient(circle, rgba(255, 200, 110, 0.5), rgba(255, 200, 110, 0) 70%);
+  background: radial-gradient(
+    circle,
+    rgba(255, 200, 110, 0.5),
+    rgba(255, 200, 110, 0) 70%
+  );
   display: grid;
   place-items: center;
   animation: breathe 2.6s ease-in-out infinite;
@@ -133,14 +140,20 @@ body {
 
 /* Today's theme tints the post card: green for the forest, neon violet for the city. */
 [data-theme='forest'] .splash {
-  background:
-    radial-gradient(60% 46% at 50% 30%, rgba(242, 176, 74, 0.18), rgba(242, 176, 74, 0) 70%),
+  background: radial-gradient(
+      60% 46% at 50% 30%,
+      rgba(242, 176, 74, 0.18),
+      rgba(242, 176, 74, 0) 70%
+    ),
     radial-gradient(120% 80% at 50% 120%, #12301f, rgba(6, 8, 13, 0) 60%);
 }
 
 [data-theme='neon'] .splash {
-  background:
-    radial-gradient(60% 46% at 50% 30%, rgba(255, 61, 240, 0.16), rgba(255, 61, 240, 0) 70%),
+  background: radial-gradient(
+      60% 46% at 50% 30%,
+      rgba(255, 61, 240, 0.16),
+      rgba(255, 61, 240, 0) 70%
+    ),
     radial-gradient(120% 80% at 50% 120%, #2a0f4a, rgba(6, 8, 13, 0) 60%);
 }
 

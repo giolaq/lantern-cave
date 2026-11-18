@@ -16,11 +16,31 @@ export type RegionInfo = {
 
 export const REGIONS: readonly RegionInfo[] = [
   { name: 'The Mouth', blurb: 'Daylight ends here.', accent: '#e8a23a' },
-  { name: 'Whispering Stairs', blurb: 'Every step answers back.', accent: '#7fb7a3' },
-  { name: 'The Flooded Gallery', blurb: 'Still water, old echoes.', accent: '#5aa0d8' },
-  { name: 'Crystal Vein', blurb: 'The walls keep a little of your light.', accent: '#b58be0' },
-  { name: 'The Collapse', blurb: 'Something fell here, long ago.', accent: '#c9805a' },
-  { name: 'Painted Hall', blurb: 'Someone was here before us.', accent: '#d8c15a' },
+  {
+    name: 'Whispering Stairs',
+    blurb: 'Every step answers back.',
+    accent: '#7fb7a3',
+  },
+  {
+    name: 'The Flooded Gallery',
+    blurb: 'Still water, old echoes.',
+    accent: '#5aa0d8',
+  },
+  {
+    name: 'Crystal Vein',
+    blurb: 'The walls keep a little of your light.',
+    accent: '#b58be0',
+  },
+  {
+    name: 'The Collapse',
+    blurb: 'Something fell here, long ago.',
+    accent: '#c9805a',
+  },
+  {
+    name: 'Painted Hall',
+    blurb: 'Someone was here before us.',
+    accent: '#d8c15a',
+  },
   { name: 'The Heart', blurb: 'As deep as it goes.', accent: '#e0607a' },
 ];
 
@@ -41,7 +61,8 @@ export type Cave = {
 export const toIdx = (x: number, y: number): number => y * CAVE_W + x;
 export const idxX = (idx: number): number => idx % CAVE_W;
 export const idxY = (idx: number): number => Math.floor(idx / CAVE_W);
-export const regionOf = (idx: number): number => Math.floor(idxY(idx) / REGION_H);
+export const regionOf = (idx: number): number =>
+  Math.floor(idxY(idx) / REGION_H);
 
 export const isAdjacent = (a: number, b: number): boolean => {
   const dx = Math.abs(idxX(a) - idxX(b));
@@ -94,7 +115,11 @@ const DIRS: readonly (readonly [number, number])[] = [
 ];
 
 /** Breadth-first distances from start, restricted to one region's floor. */
-const regionDistances = (floor: Uint8Array, start: number, region: number): Map<number, number> => {
+const regionDistances = (
+  floor: Uint8Array,
+  start: number,
+  region: number
+): Map<number, number> => {
   const dist = new Map<number, number>([[start, 0]]);
   const queue = [start];
   for (let head = 0; head < queue.length; head++) {
@@ -159,7 +184,8 @@ export const generateCave = (seed: string): Cave => {
       carve(x, y);
       // Now and then open a small chamber.
       if (rand() < 0.05) {
-        for (let cy = -1; cy <= 1; cy++) for (let cx = -1; cx <= 1; cx++) carve(x + cx, y + cy);
+        for (let cy = -1; cy <= 1; cy++)
+          for (let cx = -1; cx <= 1; cx++) carve(x + cx, y + cy);
       }
       // Now and then jump back to an old tile so the cave branches.
       if (rand() < 0.03) {

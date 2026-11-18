@@ -14,8 +14,22 @@ import type {
   StepResponse,
   Tiles,
 } from '../shared/api.ts';
-import { CAVE_H, CAVE_W, REGION_COUNT, REGION_H, idxX, idxY, regionOf, toIdx } from '../shared/cave.ts';
-import { THEMES, THEME_ORDER, type ThemeId, regionInfo } from '../shared/themes.ts';
+import {
+  CAVE_H,
+  CAVE_W,
+  REGION_COUNT,
+  REGION_H,
+  idxX,
+  idxY,
+  regionOf,
+  toIdx,
+} from '../shared/cave.ts';
+import {
+  THEMES,
+  THEME_ORDER,
+  type ThemeId,
+  regionInfo,
+} from '../shared/themes.ts';
 import { DEED_LABELS, type DeedView, SIGN_PHRASES } from '../shared/lore.ts';
 import { isMuted, setMuted, setSoundTheme, sfx, unlockSound } from './sound.ts';
 
@@ -68,7 +82,8 @@ const avatarImages = new Map<string, HTMLImageElement | null>();
 const avatarImage = (url: string | null): HTMLImageElement | null => {
   if (!url) return null;
   const known = avatarImages.get(url);
-  if (known !== undefined) return known && known.complete && known.naturalWidth > 0 ? known : null;
+  if (known !== undefined)
+    return known && known.complete && known.naturalWidth > 0 ? known : null;
   const img = new Image();
   img.decoding = 'async';
   img.onerror = () => avatarImages.set(url, null);
@@ -141,9 +156,33 @@ const absorbTiles = (tiles: Tiles, now: number): void => {
 
 // ---- Effects ----------------------------------------------------------------
 
-type Spark = { x: number; y: number; z: number; vx: number; vy: number; vz: number; born: number; life: number; color: readonly number[]; size: number };
-type Ring = { x: number; y: number; born: number; color: readonly number[]; big: boolean };
-type Floater = { x: number; y: number; text: string; color: string; born: number; row: number };
+type Spark = {
+  x: number;
+  y: number;
+  z: number;
+  vx: number;
+  vy: number;
+  vz: number;
+  born: number;
+  life: number;
+  color: readonly number[];
+  size: number;
+};
+type Ring = {
+  x: number;
+  y: number;
+  born: number;
+  color: readonly number[];
+  big: boolean;
+};
+type Floater = {
+  x: number;
+  y: number;
+  text: string;
+  color: string;
+  born: number;
+  row: number;
+};
 
 const sparks: Spark[] = [];
 const rings: Ring[] = [];
@@ -151,7 +190,13 @@ const floaters: Floater[] = [];
 let flashAt = -10000;
 const GOLD = [255, 196, 110];
 
-const burst = (idx: number, color: readonly number[], count: number, power = 1, delay = 0): void => {
+const burst = (
+  idx: number,
+  color: readonly number[],
+  count: number,
+  power = 1,
+  delay = 0
+): void => {
   const born = performance.now() + delay;
   for (let n = 0; n < count; n++) {
     const a = Math.random() * Math.PI * 2;
@@ -173,8 +218,17 @@ const burst = (idx: number, color: readonly number[], count: number, power = 1, 
 
 const float = (idx: number, text: string, color = '#ffd28a'): void => {
   // Labels from the same moment stack instead of piling on top of each other.
-  const row = floaters.filter((f) => f.x === idxX(idx) && f.y === idxY(idx)).length;
-  floaters.push({ x: idxX(idx), y: idxY(idx), text, color, born: performance.now() + row * 180, row });
+  const row = floaters.filter(
+    (f) => f.x === idxX(idx) && f.y === idxY(idx)
+  ).length;
+  floaters.push({
+    x: idxX(idx),
+    y: idxY(idx),
+    text,
+    color,
+    born: performance.now() + row * 180,
+    row,
+  });
 };
 
 // ---- HUD --------------------------------------------------------------------
@@ -197,11 +251,15 @@ const formatCountdown = (ms: number): string => {
 const currentTip = (): string => {
   if (!session) return '';
   if (tipOverride) return tipOverride;
-  if (!session.loggedIn) return 'Log in to Reddit to carry a lantern. You can still look around.';
-  if (light <= 0) return 'Your lantern is out. Old trails are still free to walk.';
-  if (!burnedToday && session.firstVisit) return 'Tap a tile to walk. Light only burns in the dark.';
+  if (!session.loggedIn)
+    return 'Log in to Reddit to carry a lantern. You can still look around.';
+  if (light <= 0)
+    return 'Your lantern is out. Old trails are still free to walk.';
+  if (!burnedToday && session.firstVisit)
+    return 'Tap a tile to walk. Light only burns in the dark.';
   if (hint.near) return 'The flame is straining. Something is very close.';
-  if (trailBy) return `You are walking u/${trailBy}’s trail. It costs no light.`;
+  if (trailBy)
+    return `You are walking u/${trailBy}’s trail. It costs no light.`;
   if (hint.dir !== null) return 'The flame leans toward today’s relic.';
   return 'Relic found. Spend the rest of your light on the map.';
 };
@@ -224,7 +282,9 @@ const renderDeeds = (popId?: string): void => {
   deedsEl.replaceChildren(
     ...deeds.map((d) => {
       const pip = document.createElement('span');
-      pip.className = `deed-pip${d.done ? ' done' : ''}${d.id === popId ? ' pop' : ''}`;
+      pip.className = `deed-pip${d.done ? ' done' : ''}${
+        d.id === popId ? ' pop' : ''
+      }`;
       return pip;
     })
   );
@@ -237,13 +297,18 @@ const renderDeeds = (popId?: string): void => {
     })
   );
   const done = deeds.filter((d) => d.done).length;
-  deedsEl.setAttribute('aria-label', `Today’s deeds: ${done} of ${deeds.length} done`);
+  deedsEl.setAttribute(
+    'aria-label',
+    `Today’s deeds: ${done} of ${deeds.length} done`
+  );
 };
 
 const refreshHud = (bump = false): void => {
   if (!session) return;
   regionEl.textContent = regionInfo(theme, regionOf(pos)).name;
-  dayEl.textContent = `Day ${session.dayIdx + 1} of ${REGION_COUNT} · ${session.community.explorersToday} exploring`;
+  dayEl.textContent = `Day ${session.dayIdx + 1} of ${REGION_COUNT} · ${
+    session.community.explorersToday
+  } exploring`;
   lightNumEl.textContent = String(light);
   lightFillEl.style.width = `${Math.min(100, (light / maxLight) * 100)}%`;
   if (bump) {
@@ -264,7 +329,9 @@ const refreshHud = (bump = false): void => {
   if (near) {
     el('sign-phrase').textContent = `“${SIGN_PHRASES[near.phrase] ?? '…'}”`;
     const warmth = near.kindles === 1 ? '1 kindle' : `${near.kindles} kindles`;
-    el('sign-by').textContent = near.mine ? `Your sign · ${warmth}` : `u/${near.by} · ${warmth}`;
+    el('sign-by').textContent = near.mine
+      ? `Your sign · ${warmth}`
+      : `u/${near.by} · ${warmth}`;
     kindleBtn.hidden = near.mine;
     kindleBtn.disabled = near.kindled;
     kindleBtn.textContent = near.kindled ? 'Kindled' : 'Kindle · +1 light';
@@ -299,7 +366,8 @@ const findPath = (from: number, to: number): number[] | null => {
   while (open.length > 0) {
     let at = 0;
     for (let i = 1; i < open.length; i++) {
-      if ((open[i] as [number, number])[0] < (open[at] as [number, number])[0]) at = i;
+      if ((open[i] as [number, number])[0] < (open[at] as [number, number])[0])
+        at = i;
     }
     const [cost, cur] = open.splice(at, 1)[0] as [number, number];
     if (cur === to) break;
@@ -346,7 +414,13 @@ const celebrate = (event: GameEvent, at: number): void => {
   if (event.type === 'flask') {
     flasks.delete(event.idx);
     burst(event.idx, GOLD, 18);
-    rings.push({ x: idxX(event.idx), y: idxY(event.idx), born: performance.now(), color: GOLD, big: false });
+    rings.push({
+      x: idxX(event.idx),
+      y: idxY(event.idx),
+      born: performance.now(),
+      color: GOLD,
+      big: false,
+    });
     float(event.idx, `+${event.light} light`);
     sfx.flask();
     return;
@@ -356,11 +430,22 @@ const celebrate = (event: GameEvent, at: number): void => {
     const color = accentOf(event.region);
     burst(at, color, 46, 1.5);
     burst(at, [255, 255, 255], 14, 1.1, 120);
-    rings.push({ x: idxX(at), y: idxY(at), born: performance.now(), color, big: true });
+    rings.push({
+      x: idxX(at),
+      y: idxY(at),
+      born: performance.now(),
+      color,
+      big: true,
+    });
     flashAt = performance.now();
     sfx.relic();
     float(at, event.first ? 'First to the relic!' : 'Relic found', '#ffffff');
-    toast(event.first ? `You are the first to find the relic of ${name}.` : `You found the relic of ${name}.`, 3400);
+    toast(
+      event.first
+        ? `You are the first to find the relic of ${name}.`
+        : `You found the relic of ${name}.`,
+      3400
+    );
     return;
   }
   sfx.deed();
@@ -393,7 +478,9 @@ const walkTo = async (target: number): Promise<void> => {
     STEP_MS
   );
   const request = call<StepResponse>('/api/step', { path });
-  const walked = new Promise<void>((resolve) => window.setTimeout(resolve, path.length * STEP_MS));
+  const walked = new Promise<void>((resolve) =>
+    window.setTimeout(resolve, path.length * STEP_MS)
+  );
 
   try {
     const [out] = await Promise.all([request, walked]);
@@ -414,7 +501,8 @@ const walkTo = async (target: number): Promise<void> => {
     for (const s of out.signs) signs.set(s.idx, s);
     deeds = out.deeds;
     trailBy = out.trailBy;
-    if (out.trodNew.length > 0) float(out.pos, `+${out.trodNew.length} lit`, 'rgba(236,229,211,0.9)');
+    if (out.trodNew.length > 0)
+      float(out.pos, `+${out.trodNew.length} lit`, 'rgba(236,229,211,0.9)');
     for (const event of out.events) celebrate(event, out.pos);
     const gained = out.light > light;
     if (out.trodNew.length > 0) burnedToday = true;
@@ -465,7 +553,8 @@ const leaveSign = async (phrase: number): Promise<void> => {
     sfx.sign();
     renderDeeds();
     for (const event of out.events) celebrate(event, out.sign.idx);
-    if (out.events.length === 0) toast('Your sign stands. Others can kindle it to thank you.', 3200);
+    if (out.events.length === 0)
+      toast('Your sign stands. Others can kindle it to thank you.', 3200);
   } catch (error) {
     toast(error instanceof Error ? error.message : 'The sign would not stand.');
   }
@@ -533,7 +622,10 @@ const showResult = async (): Promise<void> => {
     setText('st-tiles', String(r.tilesToday));
     setText('st-streak', String(r.streak));
     setText('st-rank', r.rank > 0 ? `#${r.rank}` : '–');
-    setText('st-rank-label', r.explorers > 0 ? `of ${r.explorers} this week` : 'rank this week');
+    setText(
+      'st-rank-label',
+      r.explorers > 0 ? `of ${r.explorers} this week` : 'rank this week'
+    );
 
     el('card-deeds').replaceChildren(
       ...r.deeds.map((d) => {
@@ -543,7 +635,9 @@ const showResult = async (): Promise<void> => {
         note.className = 'deed-note';
         let label = d.label;
         if (d.id === 'relic' && !d.done) {
-          label = r.relicFoundBy ? `Find today’s relic (u/${r.relicFoundBy} got there first)` : 'Find today’s relic (nobody has yet)';
+          label = r.relicFoundBy
+            ? `Find today’s relic (u/${r.relicFoundBy} got there first)`
+            : 'Find today’s relic (nobody has yet)';
         }
         if (d.done) note.textContent = '+5';
         li.append(label, note);
@@ -551,12 +645,17 @@ const showResult = async (): Promise<void> => {
       })
     );
 
-    const pct = r.community.total > 0 ? Math.round((r.community.mapped / r.community.total) * 100) : 0;
+    const pct =
+      r.community.total > 0
+        ? Math.round((r.community.mapped / r.community.total) * 100)
+        : 0;
     setText('mapped-pct', `${pct}%`);
     el('mapped-fill').style.width = `${pct}%`;
     setText(
       'mapped-sub',
-      `${r.community.explorersToday} ${r.community.explorersToday === 1 ? 'explorer' : 'explorers'} today · ${r.community.mapped} of ${r.community.total} tiles walked`
+      `${r.community.explorersToday} ${
+        r.community.explorersToday === 1 ? 'explorer' : 'explorers'
+      } today · ${r.community.mapped} of ${r.community.total} tiles walked`
     );
 
     const list = el('leaders');
@@ -577,8 +676,14 @@ const showResult = async (): Promise<void> => {
 
     const t = r.title;
     setText('title-name', t.title);
-    setText('title-next', t.nextAt === null ? `${t.tiles} tiles lit all-time` : `${t.nextAt - t.tiles} tiles to ${t.nextTitle}`);
-    const span = t.nextAt === null ? 1 : (t.tiles - t.from) / (t.nextAt - t.from);
+    setText(
+      'title-next',
+      t.nextAt === null
+        ? `${t.tiles} tiles lit all-time`
+        : `${t.nextAt - t.tiles} tiles to ${t.nextTitle}`
+    );
+    const span =
+      t.nextAt === null ? 1 : (t.tiles - t.from) / (t.nextAt - t.from);
     el('title-fill').style.width = `${Math.round(Math.min(1, span) * 100)}%`;
 
     const wait = formatCountdown(r.msToReset);
@@ -593,11 +698,18 @@ const showResult = async (): Promise<void> => {
       .map((line) => escapeHtml(line).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>'))
       .join('<br>');
     shareBtn.disabled = r.shared;
-    shareBtn.textContent = r.shared ? 'Posted in the comments' : 'Post my result in the comments';
-    setText('card-close', light > 0 ? `Keep exploring (${light} light left)` : 'Back to the map');
+    shareBtn.textContent = r.shared
+      ? 'Posted in the comments'
+      : 'Post my result in the comments';
+    setText(
+      'card-close',
+      light > 0 ? `Keep exploring (${light} light left)` : 'Back to the map'
+    );
     veilEl.hidden = false;
   } catch (error) {
-    toast(error instanceof Error ? error.message : 'Could not load your result.');
+    toast(
+      error instanceof Error ? error.message : 'Could not load your result.'
+    );
   }
 };
 
@@ -608,7 +720,9 @@ shareBtn.addEventListener('click', async () => {
     shareBtn.textContent = 'Posted in the comments';
   } catch (error) {
     shareBtn.disabled = false;
-    toast(error instanceof Error ? error.message : 'Could not post your result.');
+    toast(
+      error instanceof Error ? error.message : 'Could not post your result.'
+    );
   }
 });
 
@@ -632,7 +746,10 @@ const tileAt = (clientX: number, clientY: number): number | null => {
 const soundBtn = el<HTMLButtonElement>('sound-btn');
 const showSound = (): void => {
   soundBtn.classList.toggle('off', isMuted());
-  soundBtn.setAttribute('aria-label', isMuted() ? 'Turn sound on' : 'Turn sound off');
+  soundBtn.setAttribute(
+    'aria-label',
+    isMuted() ? 'Turn sound on' : 'Turn sound off'
+  );
 };
 soundBtn.addEventListener('click', () => {
   unlockSound();
@@ -642,7 +759,10 @@ soundBtn.addEventListener('click', () => {
 showSound();
 
 // One finger or the mouse: tap to walk, drag to look around. Two fingers: pinch to zoom.
-const pointers = new Map<number, { x: number; y: number; startX: number; startY: number }>();
+const pointers = new Map<
+  number,
+  { x: number; y: number; startX: number; startY: number }
+>();
 let dragged = false;
 let pinchFrom = 0;
 let zoomFrom = 1;
@@ -665,7 +785,12 @@ canvas.addEventListener('pointerdown', (event) => {
   } catch {
     // Capture is a nicety: dragging still works without it.
   }
-  pointers.set(event.pointerId, { x: event.clientX, y: event.clientY, startX: event.clientX, startY: event.clientY });
+  pointers.set(event.pointerId, {
+    x: event.clientX,
+    y: event.clientY,
+    startX: event.clientX,
+    startY: event.clientY,
+  });
   if (pointers.size === 1) dragged = false;
   if (pointers.size === 2) {
     pinchFrom = spread();
@@ -685,7 +810,8 @@ canvas.addEventListener('pointermove', (event) => {
       if (pinchFrom > 0) setZoom((zoomFrom * spread()) / pinchFrom);
       return;
     }
-    if (!dragged && Math.hypot(p.x - p.startX, p.y - p.startY) > 10) dragged = true;
+    if (!dragged && Math.hypot(p.x - p.startX, p.y - p.startY) > 10)
+      dragged = true;
     if (dragged) {
       // Screen movement back onto the tile grid, so the map follows the finger.
       const a = dx / (tw / 2);
@@ -768,14 +894,16 @@ window.addEventListener('keydown', (event) => {
 });
 
 let taps: number[] = [];
-el('light-num').closest('.light')?.addEventListener('click', () => {
-  const now = performance.now();
-  taps = [...taps.filter((t) => now - t < 2000), now];
-  if (taps.length >= 5) {
-    taps = [];
-    void refill();
-  }
-});
+el('light-num')
+  .closest('.light')
+  ?.addEventListener('click', () => {
+    const now = performance.now();
+    taps = [...taps.filter((t) => now - t < 2000), now];
+    if (taps.length >= 5) {
+      taps = [];
+      void refill();
+    }
+  });
 
 // ---- Theme cheat ------------------------------------------------------------
 // Type "biome" on a keyboard, or tap the region name five times quickly, to try
@@ -784,7 +912,9 @@ el('light-num').closest('.light')?.addEventListener('click', () => {
 let themeOverride: ThemeId | null = null;
 
 const nextTheme = (): void => {
-  const next = THEME_ORDER[(THEME_ORDER.indexOf(theme) + 1) % THEME_ORDER.length] as ThemeId;
+  const next = THEME_ORDER[
+    (THEME_ORDER.indexOf(theme) + 1) % THEME_ORDER.length
+  ] as ThemeId;
   themeOverride = next;
   applyTheme(next);
   shade.clear();
@@ -820,7 +950,10 @@ const HELP_SEEN = 'lantern-help-seen';
 const showHelp = (): void => {
   deedListEl.hidden = true;
   helpEl.hidden = false;
-  helpClose.textContent = burnedToday || !session?.firstVisit ? 'Back to the cave' : 'Light the lantern';
+  helpClose.textContent =
+    burnedToday || !session?.firstVisit
+      ? 'Back to the cave'
+      : 'Light the lantern';
   helpClose.focus();
 };
 
@@ -851,7 +984,11 @@ window.addEventListener('keydown', (event) => {
   if (!helpEl.hidden && (event.key === 'Escape' || event.key === 'Enter')) {
     event.preventDefault();
     hideHelp();
-  } else if (helpEl.hidden && veilEl.hidden && (event.key === '?' || event.key === 'h')) {
+  } else if (
+    helpEl.hidden &&
+    veilEl.hidden &&
+    (event.key === '?' || event.key === 'h')
+  ) {
     showHelp();
   }
 });
@@ -885,7 +1022,9 @@ type Segment = { left: number; right: number; width: number };
 
 /** Screens of a folding or dual-screen device, side by side. Empty on ordinary screens. */
 const sideBySideScreens = (): Segment[] => {
-  const segments = (window as unknown as { viewport?: { segments?: Segment[] } }).viewport?.segments;
+  const segments = (
+    window as unknown as { viewport?: { segments?: Segment[] } }
+  ).viewport?.segments;
   if (!segments || segments.length !== 2) return [];
   const [a, b] = segments as [Segment, Segment];
   return Math.abs(a.left - b.left) > 1 ? [a, b] : [];
@@ -923,7 +1062,8 @@ const grain = (i: number): number => {
 };
 
 const mix = (a: readonly number[], b: readonly number[], t: number): string => {
-  const c = (n: number): number => Math.round((a[n] as number) + ((b[n] as number) - (a[n] as number)) * t);
+  const c = (n: number): number =>
+    Math.round((a[n] as number) + ((b[n] as number) - (a[n] as number)) * t);
   return `rgb(${c(0)},${c(1)},${c(2)})`;
 };
 
@@ -935,8 +1075,11 @@ const hexToRgb = (hex: string): number[] => [
 const BLACK = [6, 8, 13];
 const WHITE = [255, 255, 255];
 
-const tint = (base: readonly number[], accent: readonly number[], t: number): number[] =>
-  base.map((v, n) => v + ((accent[n] as number) - v) * t);
+const tint = (
+  base: readonly number[],
+  accent: readonly number[],
+  t: number
+): number[] => base.map((v, n) => v + ((accent[n] as number) - v) * t);
 
 // What grows in each region: on top of the walls, on the floor, and painted on the walls.
 type Flora = {
@@ -1014,7 +1157,12 @@ const LOOKS: Record<ThemeId, Look> = {
   },
 };
 
-type Palette = { top: number[]; left: number[]; right: number[]; ground: number[] };
+type Palette = {
+  top: number[];
+  left: number[];
+  right: number[];
+  ground: number[];
+};
 let look: Look = LOOKS.cave;
 let ACCENTS: number[][] = [];
 let ROCK: Palette[] = [];
@@ -1053,7 +1201,8 @@ const HINT_VECTORS: readonly (readonly [number, number])[] = [
 ];
 
 const ease = (t: number): number => 1 - (1 - t) ** 3;
-const rgba = (c: readonly number[], a: number): string => `rgba(${c[0]},${c[1]},${c[2]},${a})`;
+const rgba = (c: readonly number[], a: number): string =>
+  `rgba(${c[0]},${c[1]},${c[2]},${a})`;
 
 // Dust drifting up through the lantern light, in tile units around the explorer.
 const motes = Array.from({ length: 34 }, () => ({
@@ -1072,7 +1221,14 @@ let lastFrame = 0;
  * equally near ones the one closest to the relic's direction.
  */
 const firstStepTile = (): number | null => {
-  if (!session || !session.loggedIn || !session.firstVisit || burnedToday || busy) return null;
+  if (
+    !session ||
+    !session.loggedIn ||
+    !session.firstVisit ||
+    burnedToday ||
+    busy
+  )
+    return null;
   if (!helpEl.hidden || !veilEl.hidden || light <= 0) return null;
   const angle = hint.dir === null ? Math.PI / 2 : (hint.dir * Math.PI) / 4;
   const dist = new Map<number, number>([[pos, 0]]);
@@ -1097,7 +1253,8 @@ const firstStepTile = (): number | null => {
       }
       const vx = x - idxX(pos);
       const vy = y - idxY(pos);
-      const score = (vx * Math.cos(angle) + vy * Math.sin(angle)) / Math.hypot(vx, vy);
+      const score =
+        (vx * Math.cos(angle) + vy * Math.sin(angle)) / Math.hypot(vx, vy);
       if (d + 1 < bestDist || score > bestScore) {
         bestDist = d + 1;
         bestScore = score;
@@ -1141,7 +1298,14 @@ const draw = (now: number): void => {
     camY += (drawY + panY - camY) * 0.12;
   }
 
-  const deep = ctx.createRadialGradient(viewW / 2, viewH * 0.55, 0, viewW / 2, viewH * 0.55, Math.max(viewW, viewH) * 0.8);
+  const deep = ctx.createRadialGradient(
+    viewW / 2,
+    viewH * 0.55,
+    0,
+    viewW / 2,
+    viewH * 0.55,
+    Math.max(viewW, viewH) * 0.8
+  );
   deep.addColorStop(0, look.bg[0]);
   deep.addColorStop(1, look.bg[1]);
   ctx.fillStyle = deep;
@@ -1153,7 +1317,8 @@ const draw = (now: number): void => {
   const oy = viewH / 2 + offY - ((camX + camY) * th) / 2;
   const isoX = (x: number, y: number): number => ox + ((x - y) * tw) / 2;
   const isoY = (x: number, y: number): number => oy + ((x + y) * th) / 2;
-  const ageOf = (i: number): number => Math.min(1, (now - (seenAt.get(i) ?? 0)) / 650);
+  const ageOf = (i: number): number =>
+    Math.min(1, (now - (seenAt.get(i) ?? 0)) / 650);
 
   /** Lantern light on a tile, 0..1. Rock in the way casts a shadow. */
   const lightAt = (i: number, x: number, y: number): number => {
@@ -1219,14 +1384,24 @@ const draw = (now: number): void => {
   const poly = (...p: number[]): void => {
     ctx.beginPath();
     ctx.moveTo(p[0] as number, p[1] as number);
-    for (let n = 2; n < p.length; n += 2) ctx.lineTo(p[n] as number, p[n + 1] as number);
+    for (let n = 2; n < p.length; n += 2)
+      ctx.lineTo(p[n] as number, p[n + 1] as number);
     ctx.closePath();
   };
   const isWall = (x: number, y: number): boolean =>
-    x >= 0 && y >= 0 && x < CAVE_W && y < CAVE_H && kind.get(toIdx(x, y)) === WALL;
+    x >= 0 &&
+    y >= 0 &&
+    x < CAVE_W &&
+    y < CAVE_H &&
+    kind.get(toIdx(x, y)) === WALL;
   const isFloor = (x: number, y: number): boolean =>
-    x >= 0 && y >= 0 && x < CAVE_W && y < CAVE_H && kind.get(toIdx(x, y)) === FLOOR;
-  const isTrod = (x: number, y: number): boolean => x < CAVE_W && y < CAVE_H && trod.has(toIdx(x, y));
+    x >= 0 &&
+    y >= 0 &&
+    x < CAVE_W &&
+    y < CAVE_H &&
+    kind.get(toIdx(x, y)) === FLOOR;
+  const isTrod = (x: number, y: number): boolean =>
+    x < CAVE_W && y < CAVE_H && trod.has(toIdx(x, y));
 
   // ---- Pass 1: the floor, flat, so nothing standing on it can be painted over.
   const floorLight = new Map<number, number>();
@@ -1245,7 +1420,11 @@ const draw = (now: number): void => {
       const lit = Math.min(1, ((walked ? 0.5 : 0.36) + 0.62 * near) * age);
       const pal = ROCK[region] ?? (ROCK[0] as Palette);
       diamond(cx, cy, tw + 1, th + 1);
-      ctx.fillStyle = mix(BLACK, walked ? TRAIL : pal.ground, lit * (0.84 + g * 0.16));
+      ctx.fillStyle = mix(
+        BLACK,
+        walked ? TRAIL : pal.ground,
+        lit * (0.84 + g * 0.16)
+      );
       ctx.fill();
 
       // Slab edges: a lit lip on the far side, a dark seam on the near side.
@@ -1266,11 +1445,29 @@ const draw = (now: number): void => {
       // Contact shadow where rock stands behind the tile.
       ctx.fillStyle = `rgba(0,0,0,${0.3 * age})`;
       if (isWall(x, y - 1)) {
-        poly(cx, cy - th / 2, cx + tw / 2, cy, cx + tw * 0.34, cy + th * 0.16, cx - tw * 0.16, cy - th * 0.34);
+        poly(
+          cx,
+          cy - th / 2,
+          cx + tw / 2,
+          cy,
+          cx + tw * 0.34,
+          cy + th * 0.16,
+          cx - tw * 0.16,
+          cy - th * 0.34
+        );
         ctx.fill();
       }
       if (isWall(x - 1, y)) {
-        poly(cx, cy - th / 2, cx - tw / 2, cy, cx - tw * 0.34, cy + th * 0.16, cx + tw * 0.16, cy - th * 0.34);
+        poly(
+          cx,
+          cy - th / 2,
+          cx - tw / 2,
+          cy,
+          cx - tw * 0.34,
+          cy + th * 0.16,
+          cx + tw * 0.16,
+          cy - th * 0.34
+        );
         ctx.fill();
       }
 
@@ -1300,7 +1497,11 @@ const draw = (now: number): void => {
         }
         ctx.stroke();
         if (g > 0.9) {
-          ctx.fillStyle = mix(BLACK, tint(accentOf(region), WHITE, 0.3), Math.min(1, 0.4 + lit));
+          ctx.fillStyle = mix(
+            BLACK,
+            tint(accentOf(region), WHITE, 0.3),
+            Math.min(1, 0.4 + lit)
+          );
           ellipse(cx + tw * 0.12, cy - th * 0.1, tw * 0.03, tw * 0.025);
           ctx.fill();
         }
@@ -1308,15 +1509,27 @@ const draw = (now: number): void => {
         // Still water that picks up the lantern.
         const accent = accentOf(region);
         ellipse(cx, cy, tw * 0.3, th * 0.3);
-        ctx.fillStyle = mix(BLACK, tint([30, 60, 96], accent, 0.35), Math.min(1, 0.35 + lit));
+        ctx.fillStyle = mix(
+          BLACK,
+          tint([30, 60, 96], accent, 0.35),
+          Math.min(1, 0.35 + lit)
+        );
         ctx.fill();
         const ripple = (now / 1800 + g * 5) % 1;
-        ctx.strokeStyle = rgba(tint([190, 220, 255], accent, 0.3), (1 - ripple) * 0.35 * lit);
+        ctx.strokeStyle = rgba(
+          tint([190, 220, 255], accent, 0.3),
+          (1 - ripple) * 0.35 * lit
+        );
         ellipse(cx, cy, tw * 0.28 * ripple, th * 0.28 * ripple);
         ctx.stroke();
         if (near > 0.15) {
           ctx.fillStyle = `rgba(255,200,120,${near * 0.5})`;
-          ellipse(cx + Math.sign(drawX - drawY - (x - y)) * tw * 0.08, cy - th * 0.04, tw * 0.09, th * 0.05);
+          ellipse(
+            cx + Math.sign(drawX - drawY - (x - y)) * tw * 0.08,
+            cy - th * 0.04,
+            tw * 0.09,
+            th * 0.05
+          );
           ctx.fill();
         }
       } else if (g > 0.74) {
@@ -1335,7 +1548,10 @@ const draw = (now: number): void => {
         const own = mine.has(i);
         const glow = (own ? 1 : fresh.has(i) ? 0.7 : 0.42) * age;
         const neon = theme === 'neon';
-        ctx.strokeStyle = rgba(accent, glow * (neon ? 0.55 + 0.3 * near : 0.2 + 0.25 * near));
+        ctx.strokeStyle = rgba(
+          accent,
+          glow * (neon ? 0.55 + 0.3 * near : 0.2 + 0.25 * near)
+        );
         ctx.lineWidth = Math.max(1, tw * (neon ? 0.04 : 0.028));
         if (isTrod(x + 1, y)) {
           ctx.beginPath();
@@ -1354,7 +1570,10 @@ const draw = (now: number): void => {
         ctx.fillStyle = rgba(accent, glow * 0.2 * pulse);
         ellipse(cx, cy, r * 2.8, r * 1.4);
         ctx.fill();
-        ctx.fillStyle = rgba(own ? tint(accent, WHITE, 0.35) : accent, glow * pulse);
+        ctx.fillStyle = rgba(
+          own ? tint(accent, WHITE, 0.35) : accent,
+          glow * pulse
+        );
         ellipse(cx, cy, r, r * 0.55);
         ctx.fill();
       }
@@ -1370,12 +1589,16 @@ const draw = (now: number): void => {
       const dark = !trod.has(i);
       const last = n === steps.length - 1;
       if (last) {
-        ctx.strokeStyle = `rgba(255,214,150,${0.55 + 0.25 * Math.sin(now / 200)})`;
+        ctx.strokeStyle = `rgba(255,214,150,${
+          0.55 + 0.25 * Math.sin(now / 200)
+        })`;
         ctx.lineWidth = 1.5;
         diamond(cx, cy, tw * 0.86, th * 0.86);
         ctx.stroke();
       } else {
-        ctx.fillStyle = dark ? 'rgba(255,214,150,0.8)' : 'rgba(236,229,211,0.4)';
+        ctx.fillStyle = dark
+          ? 'rgba(255,214,150,0.8)'
+          : 'rgba(236,229,211,0.4)';
         ellipse(cx, cy, tw * 0.04, th * 0.04);
         ctx.fill();
       }
@@ -1383,7 +1606,13 @@ const draw = (now: number): void => {
   }
 
   // First visit: point at a dark tile right next to the explorer.
-  if (session.firstVisit && !burnedToday && session.loggedIn && !busy && light > 0) {
+  if (
+    session.firstVisit &&
+    !burnedToday &&
+    session.loggedIn &&
+    !busy &&
+    light > 0
+  ) {
     for (const [dx, dy] of NEIGHBOURS) {
       const x = idxX(pos) + dx;
       const y = idxY(pos) + dy;
@@ -1392,7 +1621,12 @@ const draw = (now: number): void => {
       const beat = (now / 900) % 1;
       ctx.strokeStyle = `rgba(255,214,150,${(1 - beat) * 0.8})`;
       ctx.lineWidth = 1.5;
-      diamond(isoX(x, y), isoY(x, y), tw * (0.5 + beat * 0.4), th * (0.5 + beat * 0.4));
+      diamond(
+        isoX(x, y),
+        isoY(x, y),
+        tw * (0.5 + beat * 0.4),
+        th * (0.5 + beat * 0.4)
+      );
       ctx.stroke();
     }
   }
@@ -1408,7 +1642,12 @@ const draw = (now: number): void => {
     const size = (ring.big ? 4.2 : 1.6) * ease(t);
     ctx.strokeStyle = rgba(ring.color, (1 - t) * 0.8);
     ctx.lineWidth = ring.big ? 3 : 2;
-    ellipse(isoX(ring.x, ring.y), isoY(ring.x, ring.y), tw * 0.5 * size, th * 0.5 * size);
+    ellipse(
+      isoX(ring.x, ring.y),
+      isoY(ring.x, ring.y),
+      tw * 0.5 * size,
+      th * 0.5 * size
+    );
     ctx.stroke();
   }
 
@@ -1424,8 +1663,12 @@ const draw = (now: number): void => {
     const flora = FLORA[region] as Flora;
     const lit = (0.4 + 0.66 * near) * (0.35 + 0.65 * age);
     // Rock standing in front of a walkable tile is kept low, so corridors stay in view.
-    const front = isFloor(x - 1, y) || isFloor(x, y - 1) || isFloor(x - 1, y - 1);
-    const h = wh * (front ? 0.3 + g * 0.14 : 0.8 + g * 0.34 + (g2 > 0.9 ? 0.5 : 0)) * ease(age);
+    const front =
+      isFloor(x - 1, y) || isFloor(x, y - 1) || isFloor(x - 1, y - 1);
+    const h =
+      wh *
+      (front ? 0.3 + g * 0.14 : 0.8 + g * 0.34 + (g2 > 0.9 ? 0.5 : 0)) *
+      ease(age);
     const cx = isoX(x, y);
     const cy = isoY(x, y);
 
@@ -1437,12 +1680,30 @@ const draw = (now: number): void => {
 
     // South face, lower left. Brighter when the lantern is on that side.
     const southLit = Math.min(1, lit * 0.78 + (drawY > y ? 0.5 * near : 0));
-    poly(cx - tw / 2, cy - h, cx, cy + th / 2 - h, cx, cy + th / 2, cx - tw / 2, cy);
+    poly(
+      cx - tw / 2,
+      cy - h,
+      cx,
+      cy + th / 2 - h,
+      cx,
+      cy + th / 2,
+      cx - tw / 2,
+      cy
+    );
     ctx.fillStyle = mix(BLACK, pal.left, southLit);
     ctx.fill();
     // East face, lower right.
     const eastLit = Math.min(1, lit * 0.86 + (drawX > x ? 0.5 * near : 0));
-    poly(cx, cy + th / 2 - h, cx + tw / 2, cy - h, cx + tw / 2, cy, cx, cy + th / 2);
+    poly(
+      cx,
+      cy + th / 2 - h,
+      cx + tw / 2,
+      cy - h,
+      cx + tw / 2,
+      cy,
+      cx,
+      cy + th / 2
+    );
     ctx.fillStyle = mix(BLACK, pal.right, eastLit);
     ctx.fill();
 
@@ -1457,7 +1718,20 @@ const draw = (now: number): void => {
       ctx.stroke();
     }
     ctx.fillStyle = 'rgba(0,0,0,0.2)';
-    poly(cx - tw / 2, cy - h * 0.22, cx, cy + th / 2 - h * 0.22, cx + tw / 2, cy - h * 0.22, cx + tw / 2, cy, cx, cy + th / 2, cx - tw / 2, cy);
+    poly(
+      cx - tw / 2,
+      cy - h * 0.22,
+      cx,
+      cy + th / 2 - h * 0.22,
+      cx + tw / 2,
+      cy - h * 0.22,
+      cx + tw / 2,
+      cy,
+      cx,
+      cy + th / 2,
+      cx - tw / 2,
+      cy
+    );
     ctx.fill();
 
     // Server racks: rows of lights on both faces, some blinking.
@@ -1471,9 +1745,22 @@ const draw = (now: number): void => {
           for (let c = 0; c < 3; c++) {
             const k = grain(i * 7 + c * 13 + r * 31 + (south ? 0 : 5));
             if (k < 0.45) continue;
-            const blink = k > 0.9 ? (Math.sin(now / (260 + k * 500) + k * 40) > 0 ? 1 : 0.15) : 1;
-            ctx.fillStyle = rgba(k > 0.8 ? WHITE : accent, alpha * blink * (0.35 + 0.45 * k));
-            ctx.fillRect(0.12 + c * 0.28, (r + 0.35) / (rows + 0.2), 0.16, 0.32 / (rows + 0.2));
+            const blink =
+              k > 0.9
+                ? Math.sin(now / (260 + k * 500) + k * 40) > 0
+                  ? 1
+                  : 0.15
+                : 1;
+            ctx.fillStyle = rgba(
+              k > 0.8 ? WHITE : accent,
+              alpha * blink * (0.35 + 0.45 * k)
+            );
+            ctx.fillRect(
+              0.12 + c * 0.28,
+              (r + 0.35) / (rows + 0.2),
+              0.16,
+              0.32 / (rows + 0.2)
+            );
           }
         }
         ctx.restore();
@@ -1486,8 +1773,20 @@ const draw = (now: number): void => {
       ctx.save();
       if (south) ctx.transform(tw / 2, th / 2, 0, -h, cx - tw / 2, cy);
       else ctx.transform(tw / 2, -th / 2, 0, -h, cx, cy + th / 2);
-      const paint = theme === 'neon' ? accent : theme === 'forest' ? [214, 196, 150] : [226, 150, 84];
-      ctx.strokeStyle = rgba(paint, alpha * Math.min(1, (theme === 'neon' ? 0.7 : 0.28) + (south ? southLit : eastLit)));
+      const paint =
+        theme === 'neon'
+          ? accent
+          : theme === 'forest'
+          ? [214, 196, 150]
+          : [226, 150, 84];
+      ctx.strokeStyle = rgba(
+        paint,
+        alpha *
+          Math.min(
+            1,
+            (theme === 'neon' ? 0.7 : 0.28) + (south ? southLit : eastLit)
+          )
+      );
       ctx.lineWidth = theme === 'neon' ? 0.08 : 0.055;
       ctx.lineCap = 'round';
       ctx.beginPath();
@@ -1536,7 +1835,12 @@ const draw = (now: number): void => {
     diamond(cx, cy - h, tw, th);
     ctx.fillStyle = mix(BLACK, pal.top, Math.min(1, lit) * (0.8 + g * 0.2));
     ctx.fill();
-    diamond(cx + (g - 0.5) * tw * 0.12, cy - h - th * 0.04, tw * 0.56, th * 0.56);
+    diamond(
+      cx + (g - 0.5) * tw * 0.12,
+      cy - h - th * 0.04,
+      tw * 0.56,
+      th * 0.56
+    );
     ctx.fillStyle = `rgba(255,255,255,${0.035 + 0.06 * near})`;
     ctx.fill();
 
@@ -1569,8 +1873,17 @@ const draw = (now: number): void => {
     const leafy = flora.top === 'tree' || flora.top === 'pine';
     if (leafy && age > 0.5 && front && g > 0.45) {
       // A low bush on walls that edge the path.
-      ctx.fillStyle = mix(BLACK, tint([40, 84, 44], accent, 0.12), Math.min(1, lit * 1.1));
-      ellipse(cx + (g2 - 0.5) * tw * 0.3, cy - h - th * 0.12, tw * 0.2, th * 0.3);
+      ctx.fillStyle = mix(
+        BLACK,
+        tint([40, 84, 44], accent, 0.12),
+        Math.min(1, lit * 1.1)
+      );
+      ellipse(
+        cx + (g2 - 0.5) * tw * 0.3,
+        cy - h - th * 0.12,
+        tw * 0.2,
+        th * 0.3
+      );
       ctx.fill();
     }
     if (leafy && age > 0.6 && !front && g > 0.25) {
@@ -1589,7 +1902,11 @@ const draw = (now: number): void => {
           ctx.fillStyle = mix(BLACK, leaf, sunny * (0.75 + n * 0.08));
           ctx.fill();
           poly(tx, base, tx, base - th * 0.9, tx + w, base);
-          ctx.fillStyle = mix(BLACK, tint(leaf, WHITE, 0.08), Math.min(1, sunny * (0.85 + n * 0.08)));
+          ctx.fillStyle = mix(
+            BLACK,
+            tint(leaf, WHITE, 0.08),
+            Math.min(1, sunny * (0.85 + n * 0.08))
+          );
           ctx.fill();
         }
       } else {
@@ -1651,10 +1968,30 @@ const draw = (now: number): void => {
           const sh = tw * (0.16 + grain(i + n * 77) * 0.18);
           const sw = tw * 0.06;
           const lean = (n - (shards - 1) / 2) * tw * 0.07;
-          poly(sx - sw, ty, sx - sw * 0.7 + lean * 0.4, ty - sh * 0.7, sx + lean, ty - sh, sx + sw * 0.8 + lean * 0.4, ty - sh * 0.62, sx + sw, ty);
+          poly(
+            sx - sw,
+            ty,
+            sx - sw * 0.7 + lean * 0.4,
+            ty - sh * 0.7,
+            sx + lean,
+            ty - sh,
+            sx + sw * 0.8 + lean * 0.4,
+            ty - sh * 0.62,
+            sx + sw,
+            ty
+          );
           ctx.fillStyle = mix(BLACK, accent, 0.3 + 0.5 * bright);
           ctx.fill();
-          poly(sx, ty, sx + lean, ty - sh, sx + sw * 0.8 + lean * 0.4, ty - sh * 0.62, sx + sw, ty);
+          poly(
+            sx,
+            ty,
+            sx + lean,
+            ty - sh,
+            sx + sw * 0.8 + lean * 0.4,
+            ty - sh * 0.62,
+            sx + sw,
+            ty
+          );
           ctx.fillStyle = mix(accent, WHITE, 0.15 + 0.4 * bright);
           ctx.fill();
         }
@@ -1690,7 +2027,11 @@ const draw = (now: number): void => {
       const mw = tw * (n === 0 ? 0.075 : 0.05);
       ctx.fillStyle = mix(BLACK, [200, 196, 180], 0.35 + 0.5 * near);
       ctx.fillRect(mx - mw * 0.2, cy - mh, mw * 0.4, mh);
-      ctx.fillStyle = mix(BLACK, accent, Math.min(1, 0.45 + glow * 0.3 + near * 0.4));
+      ctx.fillStyle = mix(
+        BLACK,
+        accent,
+        Math.min(1, 0.45 + glow * 0.3 + near * 0.4)
+      );
       ctx.beginPath();
       ctx.ellipse(mx, cy - mh, mw, mw * 0.7, 0, Math.PI, 0);
       ctx.closePath();
@@ -1742,14 +2083,26 @@ const draw = (now: number): void => {
     ellipse(cx, cy, s * 0.8, s * 0.4);
     ctx.fill();
     ctx.globalCompositeOperation = 'lighter';
-    const halo = ctx.createRadialGradient(cx, cy - lift, 0, cx, cy - lift, s * 3.6);
+    const halo = ctx.createRadialGradient(
+      cx,
+      cy - lift,
+      0,
+      cx,
+      cy - lift,
+      s * 3.6
+    );
     halo.addColorStop(0, rgba(a, 0.5));
     halo.addColorStop(1, rgba(a, 0));
     ctx.fillStyle = halo;
     ctx.fillRect(cx - s * 3.6, cy - lift - s * 3.6, s * 7.2, s * 7.2);
     // A beam, so an unfound relic can be spotted from across a chamber.
     if (!r.foundBy) {
-      const beam = ctx.createLinearGradient(0, cy - lift, 0, cy - lift - wh * 2.6);
+      const beam = ctx.createLinearGradient(
+        0,
+        cy - lift,
+        0,
+        cy - lift - wh * 2.6
+      );
       beam.addColorStop(0, rgba(a, 0.3 + 0.15 * pulse));
       beam.addColorStop(1, rgba(a, 0));
       ctx.fillStyle = beam;
@@ -1769,9 +2122,17 @@ const draw = (now: number): void => {
     ctx.fill();
   };
 
-  const label = (text: string, cx: number, cy: number, alpha: number, italic = false): void => {
+  const label = (
+    text: string,
+    cx: number,
+    cy: number,
+    alpha: number,
+    italic = false
+  ): void => {
     const size = Math.round(Math.max(11, tw * 0.16));
-    ctx.font = italic ? `italic ${size + 1}px Georgia, serif` : `500 ${size}px system-ui, sans-serif`;
+    ctx.font = italic
+      ? `italic ${size + 1}px Georgia, serif`
+      : `500 ${size}px system-ui, sans-serif`;
     ctx.textAlign = 'center';
     const w = ctx.measureText(text).width + 14;
     ctx.fillStyle = `rgba(8,10,16,${0.82 * alpha})`;
@@ -1796,8 +2157,21 @@ const draw = (now: number): void => {
     ctx.fill();
     ctx.fillStyle = woodDark;
     ctx.fillRect(cx - u * 0.04, cy - u * 0.74, u * 0.08, u * 0.74);
-    poly(cx - u * 0.3, cy - u * 0.7, cx + u * 0.26, cy - u * 0.76, cx + u * 0.38, cy - u * 0.6, cx + u * 0.26, cy - u * 0.46, cx - u * 0.3, cy - u * 0.4);
-    ctx.fillStyle = s.mine ? mix(BLACK, [190, 140, 80], Math.min(1, 0.5 + near * 0.7)) : wood;
+    poly(
+      cx - u * 0.3,
+      cy - u * 0.7,
+      cx + u * 0.26,
+      cy - u * 0.76,
+      cx + u * 0.38,
+      cy - u * 0.6,
+      cx + u * 0.26,
+      cy - u * 0.46,
+      cx - u * 0.3,
+      cy - u * 0.4
+    );
+    ctx.fillStyle = s.mine
+      ? mix(BLACK, [190, 140, 80], Math.min(1, 0.5 + near * 0.7))
+      : wood;
     ctx.fill();
     ctx.strokeStyle = 'rgba(0,0,0,0.45)';
     ctx.lineWidth = 1;
@@ -1810,7 +2184,10 @@ const draw = (now: number): void => {
     if (s.kindles > 0) {
       // A sign that people have thanked keeps a small flame.
       const fy = cy - u * 0.82;
-      const size = u * Math.min(0.2, 0.09 + s.kindles * 0.025) * (0.9 + 0.1 * Math.sin(now / 110 + x));
+      const size =
+        u *
+        Math.min(0.2, 0.09 + s.kindles * 0.025) *
+        (0.9 + 0.1 * Math.sin(now / 110 + x));
       ctx.globalCompositeOperation = 'lighter';
       ctx.fillStyle = 'rgba(255,170,70,0.25)';
       ellipse(cx, fy - size * 0.4, size * 2.4, size * 2.4);
@@ -1819,7 +2196,12 @@ const draw = (now: number): void => {
       ctx.fillStyle = '#ffb347';
       ctx.beginPath();
       ctx.moveTo(cx - size * 0.6, fy);
-      ctx.quadraticCurveTo(cx - size * 0.8, fy - size, cx + Math.sin(now / 200 + x) * size * 0.3, fy - size * 1.9);
+      ctx.quadraticCurveTo(
+        cx - size * 0.8,
+        fy - size,
+        cx + Math.sin(now / 200 + x) * size * 0.3,
+        fy - size * 1.9
+      );
       ctx.quadraticCurveTo(cx + size * 0.8, fy - size, cx + size * 0.6, fy);
       ctx.closePath();
       ctx.fill();
@@ -1827,7 +2209,13 @@ const draw = (now: number): void => {
     const dist = Math.hypot(x - drawX, y - drawY);
     // The sign beside the explorer is read out in the card instead.
     if (dist > 1.1 && dist < 3 && !busy) {
-      label(`“${SIGN_PHRASES[s.phrase] ?? '…'}”`, cx, cy - u * 1.06, Math.min(1, (3 - dist) * 1.2), true);
+      label(
+        `“${SIGN_PHRASES[s.phrase] ?? '…'}”`,
+        cx,
+        cy - u * 1.06,
+        Math.min(1, (3 - dist) * 1.2),
+        true
+      );
     }
   };
 
@@ -1853,8 +2241,18 @@ const draw = (now: number): void => {
       ctx.fillStyle = '#2a3148';
       ctx.beginPath();
       ctx.moveTo(cx - u * 0.2, cy);
-      ctx.quadraticCurveTo(cx - u * 0.22 + sway, cy - u * 0.5, cx + sway, cy - u * 0.64);
-      ctx.quadraticCurveTo(cx + u * 0.22 + sway, cy - u * 0.5, cx + u * 0.2, cy);
+      ctx.quadraticCurveTo(
+        cx - u * 0.22 + sway,
+        cy - u * 0.5,
+        cx + sway,
+        cy - u * 0.64
+      );
+      ctx.quadraticCurveTo(
+        cx + u * 0.22 + sway,
+        cy - u * 0.5,
+        cx + u * 0.2,
+        cy
+      );
       ctx.closePath();
       ctx.fill();
       ctx.fillStyle = '#343c56';
@@ -1867,7 +2265,10 @@ const draw = (now: number): void => {
     const ly = cy - u * 0.34;
     ctx.globalCompositeOperation = 'lighter';
     const halo = ctx.createRadialGradient(lx, ly, 0, lx, ly, tw * 0.5);
-    halo.addColorStop(0, `rgba(150,200,255,${0.3 + 0.06 * Math.sin(now / 240 + x)})`);
+    halo.addColorStop(
+      0,
+      `rgba(150,200,255,${0.3 + 0.06 * Math.sin(now / 240 + x)})`
+    );
     halo.addColorStop(1, 'rgba(150,200,255,0)');
     ctx.fillStyle = halo;
     ctx.fillRect(lx - tw * 0.5, ly - tw * 0.5, tw, tw);
@@ -1877,7 +2278,8 @@ const draw = (now: number): void => {
     ctx.fill();
     const dist = Math.hypot(x - drawX, y - drawY);
     const labelY = cy - u * (img ? 1.5 : 1.02);
-    if (dist < 2.6) label(`u/${o.name}`, cx, labelY, Math.min(1, (2.6 - dist) * 1.2));
+    if (dist < 2.6)
+      label(`u/${o.name}`, cx, labelY, Math.min(1, (2.6 - dist) * 1.2));
   };
 
   let lampX = 0;
@@ -1895,20 +2297,40 @@ const draw = (now: number): void => {
 
     // Boots, stepping while walking.
     ctx.fillStyle = '#12151f';
-    ellipse(fx - u * 0.08 + stride * u * 0.06, fy - Math.max(0, stride) * u * 0.05, u * 0.07, u * 0.04);
+    ellipse(
+      fx - u * 0.08 + stride * u * 0.06,
+      fy - Math.max(0, stride) * u * 0.05,
+      u * 0.07,
+      u * 0.04
+    );
     ctx.fill();
-    ellipse(fx + u * 0.08 - stride * u * 0.06, fy - Math.max(0, -stride) * u * 0.05, u * 0.07, u * 0.04);
+    ellipse(
+      fx + u * 0.08 - stride * u * 0.06,
+      fy - Math.max(0, -stride) * u * 0.05,
+      u * 0.07,
+      u * 0.04
+    );
     ctx.fill();
 
     // Cloak, lit from the lantern side.
-    const cloak = ctx.createLinearGradient(fx - f * u * 0.24, 0, fx + f * u * 0.24, 0);
+    const cloak = ctx.createLinearGradient(
+      fx - f * u * 0.24,
+      0,
+      fx + f * u * 0.24,
+      0
+    );
     cloak.addColorStop(0, '#171b28');
     cloak.addColorStop(1, light > 0 ? '#4a3a34' : '#252a3a');
     ctx.fillStyle = cloak;
     ctx.beginPath();
     ctx.moveTo(fx - u * 0.21, py - u * 0.03);
     ctx.quadraticCurveTo(fx - u * 0.25, py - u * 0.5, fx, py - u * 0.66);
-    ctx.quadraticCurveTo(fx + u * 0.25, py - u * 0.5, fx + u * 0.21, py - u * 0.03);
+    ctx.quadraticCurveTo(
+      fx + u * 0.25,
+      py - u * 0.5,
+      fx + u * 0.21,
+      py - u * 0.03
+    );
     ctx.quadraticCurveTo(fx, py + u * 0.05, fx - u * 0.21, py - u * 0.03);
     ctx.fill();
     if (light > 0) {
@@ -1924,7 +2346,14 @@ const draw = (now: number): void => {
     ctx.beginPath();
     ctx.ellipse(fx, py - u * 0.58, u * 0.13, u * 0.055, 0, 0, Math.PI * 2);
     ctx.fill();
-    poly(fx - f * u * 0.08, py - u * 0.58, fx - f * u * (0.24 + stride * 0.03), py - u * 0.44, fx - f * u * 0.16, py - u * 0.42);
+    poly(
+      fx - f * u * 0.08,
+      py - u * 0.58,
+      fx - f * u * (0.24 + stride * 0.03),
+      py - u * 0.44,
+      fx - f * u * 0.16,
+      py - u * 0.42
+    );
     ctx.fill();
     // Hood.
     ctx.fillStyle = '#2a3043';
@@ -1952,7 +2381,7 @@ const draw = (now: number): void => {
     ctx.lineCap = 'butt';
 
     const k = u * 0.8;
-    const lean = hint.dir === null ? [0, 0] : (HINT_VECTORS[hint.dir] ?? [0, 0]);
+    const lean = hint.dir === null ? [0, 0] : HINT_VECTORS[hint.dir] ?? [0, 0];
     // Grid direction to screen direction.
     let lx = (lean[0] as number) - (lean[1] as number);
     let ly = ((lean[0] as number) + (lean[1] as number)) / 2;
@@ -1965,7 +2394,13 @@ const draw = (now: number): void => {
     const tipY = lampY - k * 0.42 + ly * pull * k * 0.6;
     ctx.fillStyle = '#1b1410';
     ctx.beginPath();
-    ctx.roundRect(lampX - k * 0.17, lampY - k * 0.02, k * 0.34, k * 0.3, k * 0.07);
+    ctx.roundRect(
+      lampX - k * 0.17,
+      lampY - k * 0.02,
+      k * 0.34,
+      k * 0.3,
+      k * 0.07
+    );
     ctx.fill();
     ctx.strokeStyle = '#8a6a3a';
     ctx.lineWidth = Math.max(1.5, k * 0.05);
@@ -1976,7 +2411,12 @@ const draw = (now: number): void => {
       ctx.beginPath();
       ctx.moveTo(lampX - w, lampY + k * 0.02);
       ctx.quadraticCurveTo(lampX - w * 1.3, lampY - k * 0.2, tipX, tipY);
-      ctx.quadraticCurveTo(lampX + w * 1.3, lampY - k * 0.2, lampX + w, lampY + k * 0.02);
+      ctx.quadraticCurveTo(
+        lampX + w * 1.3,
+        lampY - k * 0.2,
+        lampX + w,
+        lampY + k * 0.02
+      );
       ctx.closePath();
       ctx.fill();
       ctx.fillStyle = '#fff1c4';
@@ -2003,7 +2443,13 @@ const draw = (now: number): void => {
       else if (k === FLOOR) {
         const flora = FLORA[regionOf(i)] as Flora;
         const taken = flasks.has(i) || relics.has(i) || signs.has(i);
-        if (flora.floor === 'mushroom' && !taken && grain(i + 411) > 0.84 && ageOf(i) > 0.5) mushroom(x, y, i);
+        if (
+          flora.floor === 'mushroom' &&
+          !taken &&
+          grain(i + 411) > 0.84 &&
+          ageOf(i) > 0.5
+        )
+          mushroom(x, y, i);
         const s = signs.get(i);
         if (s) signpost(s);
         if (flasks.has(i)) flask(x, y);
@@ -2026,7 +2472,9 @@ const draw = (now: number): void => {
     const end = steps[steps.length - 1];
     if (end !== undefined) {
       const label = hover.cost === 0 ? 'free' : `−${hover.cost} light`;
-      ctx.font = `600 ${Math.round(Math.max(11, tw * 0.17))}px system-ui, sans-serif`;
+      ctx.font = `600 ${Math.round(
+        Math.max(11, tw * 0.17)
+      )}px system-ui, sans-serif`;
       ctx.textAlign = 'center';
       ctx.lineWidth = 3;
       ctx.strokeStyle = 'rgba(6,8,13,0.85)';
@@ -2084,13 +2532,26 @@ const draw = (now: number): void => {
       }
       if (cols.length > 0) {
         const mx = cols.reduce((s, v) => s + v, 0) / cols.length;
-        label('opens tomorrow', isoX(mx, gateY + 0.3), isoY(mx, gateY + 0.3), 0.9, true);
+        label(
+          'opens tomorrow',
+          isoX(mx, gateY + 0.3),
+          isoY(mx, gateY + 0.3),
+          0.9,
+          true
+        );
       }
     }
   }
 
   // ---- Light: darkness closes in, then the lantern pours warm light back.
-  const vignette = ctx.createRadialGradient(lampX, lampY, tw * 1.4, lampX, lampY, Math.max(viewW, viewH) * 0.78);
+  const vignette = ctx.createRadialGradient(
+    lampX,
+    lampY,
+    tw * 1.4,
+    lampX,
+    lampY,
+    Math.max(viewW, viewH) * 0.78
+  );
   vignette.addColorStop(0, 'rgba(4,5,9,0)');
   vignette.addColorStop(1, `rgba(4,5,9,${light > 0 ? 0.74 : 0.86})`);
   ctx.fillStyle = vignette;
@@ -2111,22 +2572,33 @@ const draw = (now: number): void => {
   ctx.fillRect(-radius, -radius, radius * 2, radius * 2);
   ctx.restore();
   if (light > 0) {
-    const halo = ctx.createRadialGradient(lampX, lampY, 0, lampX, lampY, tw * 0.7);
+    const halo = ctx.createRadialGradient(
+      lampX,
+      lampY,
+      0,
+      lampX,
+      lampY,
+      tw * 0.7
+    );
     halo.addColorStop(0, `rgba(255,214,140,${0.55 * flicker})`);
     halo.addColorStop(1, 'rgba(255,180,90,0)');
     ctx.fillStyle = halo;
     ctx.fillRect(lampX - tw * 0.7, lampY - tw * 0.7, tw * 1.4, tw * 1.4);
-
   }
   for (const m of motes) {
-    m.z += m.v * dt * (look.mote === 'firefly' ? 0.35 : look.mote === 'pixel' ? 1.6 : 1);
+    m.z +=
+      m.v *
+      dt *
+      (look.mote === 'firefly' ? 0.35 : look.mote === 'pixel' ? 1.6 : 1);
     if (m.z > 1) {
       m.z = 0;
       m.x = Math.random() * 9 - 4.5;
       m.y = Math.random() * 9 - 4.5;
     }
     const dist = Math.hypot(m.x, m.y);
-    const mx = isoX(drawX + m.x, drawY + m.y) + Math.sin(now / 900 + m.s * 9) * tw * 0.08;
+    const mx =
+      isoX(drawX + m.x, drawY + m.y) +
+      Math.sin(now / 900 + m.s * 9) * tw * 0.08;
     const my = isoY(drawX + m.x, drawY + m.y) - m.z * wh * 2.2;
     if (look.mote === 'firefly') {
       // Fireflies glow on their own, so they show beyond the lantern too.
@@ -2148,7 +2620,10 @@ const draw = (now: number): void => {
     if (look.mote === 'pixel') {
       // Bits of data floating up, now and then glitching sideways.
       const glitch = Math.sin(now / 90 + m.s * 50) > 0.97 ? tw * 0.1 : 0;
-      ctx.fillStyle = rgba(accentOf(regionOf(pos)), near * Math.sin(m.z * Math.PI) * 0.85);
+      ctx.fillStyle = rgba(
+        accentOf(regionOf(pos)),
+        near * Math.sin(m.z * Math.PI) * 0.85
+      );
       const size = 1.5 + m.s * 2;
       ctx.fillRect(Math.round(mx + glitch), Math.round(my), size, size);
       continue;
@@ -2173,7 +2648,12 @@ const draw = (now: number): void => {
     p.z = Math.max(0, p.z + p.vz * s);
     p.vz -= 4.2 * s;
     ctx.fillStyle = rgba(p.color, (1 - t) * 0.95);
-    ellipse(isoX(p.x, p.y), isoY(p.x, p.y) - p.z * wh, p.size * (1 - t * 0.5), p.size * (1 - t * 0.5));
+    ellipse(
+      isoX(p.x, p.y),
+      isoY(p.x, p.y) - p.z * wh,
+      p.size * (1 - t * 0.5),
+      p.size * (1 - t * 0.5)
+    );
     ctx.fill();
   }
   ctx.globalCompositeOperation = 'source-over';
@@ -2195,10 +2675,16 @@ const draw = (now: number): void => {
       continue;
     }
     ctx.globalAlpha = t < 0.15 ? t / 0.15 : 1 - Math.max(0, (t - 0.6) / 0.4);
-    ctx.font = `700 ${Math.round(Math.max(13, tw * 0.22))}px system-ui, sans-serif`;
+    ctx.font = `700 ${Math.round(
+      Math.max(13, tw * 0.22)
+    )}px system-ui, sans-serif`;
     ctx.textAlign = 'center';
     const fx = isoX(fl.x, fl.y);
-    const fy = isoY(fl.x, fl.y) - wh * 1.5 - ease(t) * th * 1.6 - fl.row * Math.max(16, tw * 0.28);
+    const fy =
+      isoY(fl.x, fl.y) -
+      wh * 1.5 -
+      ease(t) * th * 1.6 -
+      fl.row * Math.max(16, tw * 0.28);
     ctx.lineWidth = 3.5;
     ctx.strokeStyle = 'rgba(6,8,13,0.85)';
     ctx.strokeText(fl.text, fx, fy);
@@ -2239,7 +2725,8 @@ const start = async (): Promise<void> => {
     if (s.done && light <= 0) void showResult();
     else if (shouldShowHelp(s.firstVisit)) showHelp();
   } catch (error) {
-    tipOverride = error instanceof Error ? error.message : 'Could not open the cave.';
+    tipOverride =
+      error instanceof Error ? error.message : 'Could not open the cave.';
     tipEl.textContent = tipOverride;
   }
 };

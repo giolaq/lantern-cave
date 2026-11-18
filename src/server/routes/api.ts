@@ -1,7 +1,13 @@
 import { Hono } from 'hono';
 import { caveDate } from '../../shared/cave.ts';
 import { context, reddit, redis } from '@devvit/web/server';
-import type { ErrorResponse, KindleRequest, ShareResponse, SignRequest, StepRequest } from '../../shared/api.ts';
+import type {
+  ErrorResponse,
+  KindleRequest,
+  ShareResponse,
+  SignRequest,
+  StepRequest,
+} from '../../shared/api.ts';
 import {
   GameError,
   type Player,
@@ -32,10 +38,18 @@ const currentPlayer = async (): Promise<Player> => {
 const fail = (message: string): ErrorResponse => ({ type: 'error', message });
 
 /** Shows the explorer's rank as their flair in this subreddit. Never blocks the game. */
-const wearRank = async (id: string, username: string, title: string): Promise<void> => {
+const wearRank = async (
+  id: string,
+  username: string,
+  title: string
+): Promise<void> => {
   try {
     if (!context.subredditName || !(await claimFlair(redis, id, title))) return;
-    await reddit.setUserFlair({ subredditName: context.subredditName, username, text: `🏮 ${title}` });
+    await reddit.setUserFlair({
+      subredditName: context.subredditName,
+      username,
+      text: `🏮 ${title}`,
+    });
   } catch (error) {
     console.error('flair failed', error);
   }
@@ -45,7 +59,11 @@ const wearRank = async (id: string, username: string, title: string): Promise<vo
 const learnAvatar = async (name: string): Promise<void> => {
   try {
     if (await avatarKnown(redis, name)) return;
-    await rememberAvatar(redis, name, (await reddit.getSnoovatarUrl(name)) ?? null);
+    await rememberAvatar(
+      redis,
+      name,
+      (await reddit.getSnoovatarUrl(name)) ?? null
+    );
   } catch (error) {
     console.error('snoovatar lookup failed', error);
   }
@@ -56,7 +74,10 @@ api.get('/summary', async (c) => {
     return c.json(await getSummary(redis, await currentPlayer(), Date.now()));
   } catch (error) {
     console.error('summary failed', error);
-    return c.json(fail('The cave is quiet right now. Try again in a moment.'), 500);
+    return c.json(
+      fail('The cave is quiet right now. Try again in a moment.'),
+      500
+    );
   }
 });
 
@@ -84,17 +105,28 @@ api.get('/recap', async (c) => {
   } catch (error) {
     if (error instanceof GameError) return c.json(fail(error.message), 400);
     console.error('recap failed', error);
-    return c.json(fail('The map would not unroll. Try again in a moment.'), 500);
+    return c.json(
+      fail('The map would not unroll. Try again in a moment.'),
+      500
+    );
   }
 });
 
 api.post('/step', async (c) => {
   try {
     const player = await currentPlayer();
-    if (!player.id) return c.json(fail('Log in to Reddit to explore the cave.'), 401);
+    if (!player.id)
+      return c.json(fail('Log in to Reddit to explore the cave.'), 401);
     const body = await c.req.json<StepRequest>();
     if (!Array.isArray(body.path)) return c.json(fail('Bad request.'), 400);
-    return c.json(await takeSteps(redis, { id: player.id, name: player.name }, body.path, Date.now()));
+    return c.json(
+      await takeSteps(
+        redis,
+        { id: player.id, name: player.name },
+        body.path,
+        Date.now()
+      )
+    );
   } catch (error) {
     console.error('step failed', error);
     return c.json(fail('That step did not land. Try again.'), 500);
@@ -104,8 +136,13 @@ api.post('/step', async (c) => {
 api.post('/end', async (c) => {
   try {
     const player = await currentPlayer();
-    if (!player.id) return c.json(fail('Log in to Reddit to explore the cave.'), 401);
-    const result = await getResult(redis, { id: player.id, name: player.name }, Date.now());
+    if (!player.id)
+      return c.json(fail('Log in to Reddit to explore the cave.'), 401);
+    const result = await getResult(
+      redis,
+      { id: player.id, name: player.name },
+      Date.now()
+    );
     await wearRank(player.id, player.name, result.title.title);
     return c.json(result);
   } catch (error) {
@@ -117,15 +154,20 @@ api.post('/end', async (c) => {
 /** True when the player moderates the subreddit the game is running in. */
 const isModerator = async (username: string): Promise<boolean> => {
   if (!context.subredditName) return false;
-  const mods = await reddit.getModerators({ subredditName: context.subredditName, username }).all();
+  const mods = await reddit
+    .getModerators({ subredditName: context.subredditName, username })
+    .all();
   return mods.some((m) => m.username.toLowerCase() === username.toLowerCase());
 };
 
 api.post('/refill', async (c) => {
   try {
     const player = await currentPlayer();
-    if (!player.id || !(await isModerator(player.name))) return c.json(fail('Nothing happens.'), 403);
-    return c.json(await refillLight(redis, { id: player.id, name: player.name }, Date.now()));
+    if (!player.id || !(await isModerator(player.name)))
+      return c.json(fail('Nothing happens.'), 403);
+    return c.json(
+      await refillLight(redis, { id: player.id, name: player.name }, Date.now())
+    );
   } catch (error) {
     console.error('refill failed', error);
     return c.json(fail('The lantern would not refill.'), 500);
@@ -135,9 +177,17 @@ api.post('/refill', async (c) => {
 api.post('/sign', async (c) => {
   try {
     const player = await currentPlayer();
-    if (!player.id) return c.json(fail('Log in to Reddit to leave a sign.'), 401);
+    if (!player.id)
+      return c.json(fail('Log in to Reddit to leave a sign.'), 401);
     const body = await c.req.json<SignRequest>();
-    return c.json(await placeSign(redis, { id: player.id, name: player.name }, body.phrase, Date.now()));
+    return c.json(
+      await placeSign(
+        redis,
+        { id: player.id, name: player.name },
+        body.phrase,
+        Date.now()
+      )
+    );
   } catch (error) {
     if (error instanceof GameError) return c.json(fail(error.message), 400);
     console.error('sign failed', error);
@@ -148,9 +198,17 @@ api.post('/sign', async (c) => {
 api.post('/kindle', async (c) => {
   try {
     const player = await currentPlayer();
-    if (!player.id) return c.json(fail('Log in to Reddit to kindle a sign.'), 401);
+    if (!player.id)
+      return c.json(fail('Log in to Reddit to kindle a sign.'), 401);
     const body = await c.req.json<KindleRequest>();
-    return c.json(await kindleSign(redis, { id: player.id, name: player.name }, body.idx, Date.now()));
+    return c.json(
+      await kindleSign(
+        redis,
+        { id: player.id, name: player.name },
+        body.idx,
+        Date.now()
+      )
+    );
   } catch (error) {
     if (error instanceof GameError) return c.json(fail(error.message), 400);
     console.error('kindle failed', error);
@@ -161,8 +219,10 @@ api.post('/kindle', async (c) => {
 api.post('/share', async (c) => {
   try {
     const player = await currentPlayer();
-    if (!player.id) return c.json(fail('Log in to Reddit to post your result.'), 401);
-    if (!context.postId) return c.json(fail('Open the game from its post to share.'), 400);
+    if (!player.id)
+      return c.json(fail('Log in to Reddit to post your result.'), 401);
+    if (!context.postId)
+      return c.json(fail('Open the game from its post to share.'), 400);
     const who = { id: player.id, name: player.name };
     const text = await claimShare(redis, who, Date.now());
     try {
