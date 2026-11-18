@@ -31,6 +31,7 @@ import {
   regionInfo,
 } from '../shared/themes.ts';
 import { DEED_LABELS, type DeedView, SIGN_PHRASES } from '../shared/lore.ts';
+import { sessionLoader } from './session-loader.ts';
 import { createWalkHints } from './walk-hints.ts';
 import { isMuted, setMuted, setSoundTheme, sfx, unlockSound } from './sound.ts';
 
@@ -49,6 +50,7 @@ const dayEl = el('day');
 const lightNumEl = el('light-num');
 const lightFillEl = el('light-fill');
 const tipEl = el('tip');
+const retryBtn = el<HTMLButtonElement>('retry-btn');
 const toastEl = el('toast');
 const endBtn = el<HTMLButtonElement>('end-btn');
 const signBtn = el<HTMLButtonElement>('sign-btn');
@@ -2681,10 +2683,8 @@ const draw = (now: number): void => {
 
 // ---- Start ------------------------------------------------------------------
 
-const start = async (): Promise<void> => {
-  resize();
-  requestAnimationFrame(draw);
-  try {
+const loadSession = sessionLoader(
+  async () => {
     const s = await call<SessionResponse>('/api/session');
     session = s;
     applyTheme(themeOverride ?? s.theme);
@@ -2708,11 +2708,19 @@ const start = async (): Promise<void> => {
     renderDeeds();
     refreshHud();
     if (s.done && light <= 0) void showResult();
-  } catch (error) {
-    tipOverride =
-      error instanceof Error ? error.message : 'Could not open the cave.';
-    tipEl.textContent = tipOverride;
+  },
+  (state) => {
+    if (state !== 'loading') retryBtn.hidden = state === 'ready';
+    retryBtn.disabled = state === 'loading';
+    if (state === 'failed') {
+      tipEl.textContent = 'Could not open the cave.';
+    } else if (state === 'loading') {
+      tipEl.textContent = 'Opening the cave…';
+    }
   }
-};
+);
 
-void start();
+retryBtn.addEventListener('click', () => void loadSession());
+resize();
+requestAnimationFrame(draw);
+void loadSession();
