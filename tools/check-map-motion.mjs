@@ -1,0 +1,75 @@
+/** Render the built game in headless Chrome with both motion preferences. */
+import assert from 'node:assert/strict';
+import { execFile, spawn } from 'node:child_process';
+import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { createInterface } from 'node:readline';
+import { promisify } from 'node:util';
+
+const run = promisify(execFile);
+const chrome = process.env.CHROME_BIN ?? 'google-chrome';
+const fixture = 'dist/client/motion-check.html';
+const profile = await mkdtemp(join(tmpdir(), 'lantern-motion-'));
+const preview = spawn(process.execPath, ['tools/preview.ts'], {
+  env: { ...process.env, PORT: '0' },
+  stdio: ['ignore', 'pipe', 'inherit'],
+});
+try {
+  let url;
+  for await (const line of createInterface({ input: preview.stdout })) {
+    const match = /http:\/\/localhost:\d+/.exec(line);
+    if (match) {
+      url = match[0];
+      break;
+    }
+  }
+  assert.ok(url, 'preview must start');
+  const page = await readFile('dist/client/game.html', 'utf8');
+  // Drive two exact frame timestamps after session initialization to make this
+  // deterministic even when headless Chrome throttles requestAnimationFrame.
+  const probe = `<script>
+    let draw;
+    window.requestAnimationFrame = callback => { draw = callback; return 1 };
+    async function sample() {
+      if (!draw || document.querySelector('#light-num')?.textContent === '–') {
+        setTimeout(sample, 25);
+        return;
+      }
+      const canvas = document.querySelector('#cave');
+      draw(1000);
+      const first = canvas.toDataURL();
+      draw(1200);
+      const still = first === canvas.toDataURL();
+      const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+      document.body.dataset.motionCheck = [reduced, still].join(',');
+    }
+    window.addEventListener('load', sample);
+  </script>`;
+  await writeFile(fixture, page.replace('<head>', '<head>' + probe));
+  for (const reduced of [false, true]) {
+    const { stdout } = await run(
+      chrome,
+      [
+        '--headless',
+        '--disable-gpu',
+        '--no-sandbox',
+        '--user-data-dir=' + join(profile, String(reduced)),
+        ...(reduced ? ['--force-prefers-reduced-motion'] : []),
+        '--virtual-time-budget=3000',
+        '--dump-dom',
+        url + '/motion-check.html',
+      ],
+      { timeout: 20000 }
+    );
+    assert.ok(
+      stdout.includes(`data-motion-check="${reduced},${reduced}"`),
+      `idle map must ${reduced ? 'remain still' : 'animate'}`
+    );
+  }
+  console.log('Idle canvas verified with and without reduced motion.');
+} finally {
+  preview.kill();
+  await rm(fixture, { force: true });
+  await rm(profile, { recursive: true, force: true });
+}
