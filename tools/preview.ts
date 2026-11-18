@@ -204,13 +204,25 @@ const server = createServer(async (req, res) => {
         });
       let raw = '';
       for await (const chunk of req) raw += chunk;
-      const body = raw
-        ? (JSON.parse(raw) as {
-            path?: number[];
-            phrase?: number;
-            idx?: number;
-          })
-        : {};
+      let body: { path?: number[]; phrase?: number; idx?: number };
+      try {
+        const parsed = raw ? JSON.parse(raw) : {};
+        if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) {
+          return send(400, {
+            type: 'error',
+            message: 'Request body must be a JSON object',
+          });
+        }
+        body = parsed;
+      } catch (error) {
+        if (error instanceof SyntaxError) {
+          return send(400, {
+            type: 'error',
+            message: 'Invalid JSON in request body',
+          });
+        }
+        throw error;
+      }
       const who = { id: player.id, name: player.name };
       // Locally everyone counts as a moderator.
       if (url.pathname === '/api/refill')
