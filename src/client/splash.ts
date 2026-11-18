@@ -18,9 +18,9 @@ const load = async (): Promise<void> => {
     const res = await fetch('/api/summary');
     if (!res.ok) return;
     const s = (await res.json()) as SummaryResponse;
-    el('kicker').textContent = `Day ${s.dayIdx + 1} of ${REGION_COUNT} · ${
-      THEMES[s.theme].tagline
-    }`;
+    el('kicker').textContent = `Lantern · Day ${
+      s.dayIdx + 1
+    } of ${REGION_COUNT} · ${THEMES[s.theme].tagline}`;
     document.body.dataset.theme = s.theme;
     el('title').textContent = s.regionName;
     el('blurb').textContent = s.regionBlurb;

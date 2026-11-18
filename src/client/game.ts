@@ -31,6 +31,7 @@ import {
   regionInfo,
 } from '../shared/themes.ts';
 import { DEED_LABELS, type DeedView, SIGN_PHRASES } from '../shared/lore.ts';
+import { createWalkHints } from './walk-hints.ts';
 import { isMuted, setMuted, setSoundTheme, sfx, unlockSound } from './sound.ts';
 
 // ---- Elements ---------------------------------------------------------------
@@ -101,6 +102,7 @@ let maxLight = 1;
 let hint: Hint = { dir: null, near: false };
 let busy = false;
 let burnedToday = false;
+const walkHint = createWalkHints();
 let canSign = false;
 let trailBy: string | null = null;
 let tipOverride: string | null = null;
@@ -256,7 +258,7 @@ const currentTip = (): string => {
   if (light <= 0)
     return 'Your lantern is out. Old trails are still free to walk.';
   if (!burnedToday && session.firstVisit)
-    return 'Tap a tile to walk. Light only burns in the dark.';
+    return 'Tap a tile to walk. Dark tiles cost 1 light.';
   if (hint.near) return 'The flame is straining. Something is very close.';
   if (trailBy)
     return `You are walking u/${trailBy}’s trail. It costs no light.`;
@@ -495,6 +497,8 @@ const walkTo = async (target: number): Promise<void> => {
     });
     // Tiles on the route that someone else lit a moment ago are trails too.
     const walkedUpTo = path.lastIndexOf(out.pos);
+    if (session.firstVisit)
+      tipOverride = walkHint(walkedUpTo + 1, out.trodNew.length, out.trailBy);
     for (let n = 0; n <= walkedUpTo; n++) trod.add(path[n] as number);
     for (const f of out.flasks) flasks.add(f);
     for (const r of out.relics) relics.set(r.idx, r);
@@ -945,34 +949,15 @@ regionEl.addEventListener('click', () => {
 
 // ---- How to play ------------------------------------------------------------
 
-const HELP_SEEN = 'lantern-help-seen';
-
 const showHelp = (): void => {
   deedListEl.hidden = true;
   helpEl.hidden = false;
-  helpClose.textContent =
-    burnedToday || !session?.firstVisit
-      ? 'Back to the cave'
-      : 'Light the lantern';
   helpClose.focus();
 };
 
 const hideHelp = (): void => {
   helpEl.hidden = true;
-  try {
-    localStorage.setItem(HELP_SEEN, '1');
-  } catch {
-    // Not remembered; it only shows again on a first visit.
-  }
-};
-
-/** First time on this device, or on a first visit when the device cannot remember. */
-const shouldShowHelp = (firstVisit: boolean): boolean => {
-  try {
-    return localStorage.getItem(HELP_SEEN) !== '1';
-  } catch {
-    return firstVisit;
-  }
+  el('help-btn').focus();
 };
 
 el('help-btn').addEventListener('click', showHelp);
@@ -2723,7 +2708,6 @@ const start = async (): Promise<void> => {
     renderDeeds();
     refreshHud();
     if (s.done && light <= 0) void showResult();
-    else if (shouldShowHelp(s.firstVisit)) showHelp();
   } catch (error) {
     tipOverride =
       error instanceof Error ? error.message : 'Could not open the cave.';
