@@ -86,7 +86,8 @@ export const caveOf = async (store: Store, week: number): Promise<Cave> => {
   return cave;
 };
 
-const keys = {
+export const keys = {
+  journey: (day: number, id: string) => `journey:${day}:${id}`,
   trod: (week: number) => `w:${week}:trod`,
   fresh: (week: number, day: number) => `w:${week}:d:${day}:fresh`,
   relics: (week: number) => `w:${week}:relics`,

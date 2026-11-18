@@ -174,6 +174,11 @@ const server = createServer(async (req, res) => {
     }
     if (url.pathname === '/api/summary')
       return send(200, await getSummary(store, player, Date.now()));
+    if (url.pathname === '/api/journey') {
+      res.writeHead(204);
+      res.end();
+      return;
+    }
     if (url.pathname === '/api/session')
       return send(200, await getSession(store, player, Date.now()));
     if (url.pathname === '/api/recap') {
