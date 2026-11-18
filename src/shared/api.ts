@@ -183,6 +183,8 @@ export type SummaryResponse = {
   rankTitle: string | null;
   relicFoundBy: string | null;
   deedsDone: number;
+  /** Kindles received across your signs this expedition. */
+  signKindles: number;
   theme: ThemeId;
 };
 
