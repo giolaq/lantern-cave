@@ -116,5 +116,3 @@ Installing the app creates the first post. Moderators can also use the subreddit
 | `streak:{userId}`        | hash       | last day played, current and best streak         |
 | `names`                  | hash       | user id → username                               |
 | `posts`                  | hash       | day → post id                                    |
-# Test change to reproduce issue
-# Test

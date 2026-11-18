@@ -44,7 +44,7 @@ jobs:
               fi
             fi
           done
-          
+
           if [ ${#non_executable_hooks[@]} -gt 0 ]; then
             echo "Error: The following git hooks are not executable:"
             printf '  %s\n' "${non_executable_hooks[@]}"
@@ -52,5 +52,5 @@ jobs:
             echo "Fix with: git update-index --chmod=+x .githooks/<hook-name>"
             exit 1
           fi
-          
+
           echo "✓ All git hooks in .githooks/ are executable"
