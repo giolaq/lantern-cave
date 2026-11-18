@@ -29,6 +29,12 @@
 
 </details>
 
+### CI & Final Review Checklist
+
+- [ ] Acceptance tests run in CI with no manual setup (tests start any needed servers/fixtures themselves)
+- [ ] GitHub checks passed on the latest commit (include CI status link or screenshot)
+- [ ] Reviewed final diff for leftover scratch code, debug logs, or commented-out experiments
+
 ## Blast Radius
 
 <!-- How much could break if this goes wrong? Check one: -->
