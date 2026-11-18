@@ -6,7 +6,7 @@ let pending = Promise.resolve();
 
 // Keep requests ordered without putting analytics on the gameplay request path.
 export const reportCheckpoint = (
-  session: SessionResponse | null,
+  session: Pick<SessionResponse, 'loggedIn' | 'week' | 'dayIdx'> | null,
   checkpoint: JourneyCheckpoint
 ): void => {
   if (!session?.loggedIn || reported.has(checkpoint)) return;

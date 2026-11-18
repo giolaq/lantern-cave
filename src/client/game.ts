@@ -714,12 +714,13 @@ const showResult = async (): Promise<void> => {
       light > 0 ? `Keep exploring (${light} light left)` : 'Back to the map'
     );
     veilEl.hidden = false;
-    if (light <= 0) reportCheckpoint(session, 'result');
   } catch (error) {
     toast(
       error instanceof Error ? error.message : 'Could not load your result.'
     );
+    return;
   }
+  if (light <= 0) reportCheckpoint(session, 'result');
 };
 
 shareBtn.addEventListener('click', async () => {

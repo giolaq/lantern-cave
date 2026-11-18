@@ -13,6 +13,7 @@ import {
   isJourneyReport,
   type JourneyCheckpoint,
 } from '../../shared/journey.ts';
+import { journey } from '../routes/journey.ts';
 import { keys } from './game.ts';
 import { createMemoryStore } from './store.ts';
 import { recordCheckpoint } from './journey.ts';
@@ -132,4 +133,27 @@ test('the reporting route accepts only the four named milestones and an integer 
   ])
     assert.equal(isJourneyReport(value), false);
   assert.ok(isJourneyReport({ week, dayIdx, checkpoint: 'entry' }));
+});
+
+test('the HTTP adapter rejects malformed payloads and anonymous requests before recording', async () => {
+  for (const body of [
+    '{',
+    'null',
+    '{}',
+    JSON.stringify({ week, dayIdx, checkpoint: 'custom' }),
+  ]) {
+    assert.equal(
+      (await journey.request('/journey', { method: 'POST', body })).status,
+      400
+    );
+  }
+  const response = await runWithContext(
+    Context({ ...MOCK_HEADERS, 'devvit-user': undefined }),
+    async () =>
+      journey.request('/journey', {
+        method: 'POST',
+        body: JSON.stringify({ week, dayIdx, checkpoint: 'entry' }),
+      })
+  );
+  assert.equal(response.status, 401);
 });
