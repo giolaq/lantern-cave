@@ -33,6 +33,7 @@ import {
 import { DEED_LABELS, type DeedView, SIGN_PHRASES } from '../shared/lore.ts';
 import { createWalkHints } from './walk-hints.ts';
 import { isMuted, setMuted, setSoundTheme, sfx, unlockSound } from './sound.ts';
+import { reportCheckpoint } from './journey.ts';
 
 // ---- Elements ---------------------------------------------------------------
 
@@ -311,6 +312,7 @@ const refreshHud = (bump = false): void => {
   dayEl.textContent = `Day ${session.dayIdx + 1} of ${REGION_COUNT} · ${
     session.community.explorersToday
   } exploring`;
+  reportCheckpoint(session, 'entry');
   lightNumEl.textContent = String(light);
   lightFillEl.style.width = `${Math.min(100, (light / maxLight) * 100)}%`;
   if (bump) {
@@ -497,6 +499,8 @@ const walkTo = async (target: number): Promise<void> => {
     });
     // Tiles on the route that someone else lit a moment ago are trails too.
     const walkedUpTo = path.lastIndexOf(out.pos);
+    if (walkedUpTo >= 0) reportCheckpoint(session, 'walk');
+    if (out.trodNew.length) reportCheckpoint(session, 'light');
     if (session.firstVisit)
       tipOverride = walkHint(walkedUpTo + 1, out.trodNew.length, out.trailBy);
     for (let n = 0; n <= walkedUpTo; n++) trod.add(path[n] as number);
@@ -710,6 +714,7 @@ const showResult = async (): Promise<void> => {
       light > 0 ? `Keep exploring (${light} light left)` : 'Back to the map'
     );
     veilEl.hidden = false;
+    if (light <= 0) reportCheckpoint(session, 'result');
   } catch (error) {
     toast(
       error instanceof Error ? error.message : 'Could not load your result.'
