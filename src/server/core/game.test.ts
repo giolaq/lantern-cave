@@ -439,6 +439,32 @@ test('lifetime tiles count across days and a result is shared once', async () =>
   assert.equal(await claimFlair(store, ada.id, 'Torchbearer'), true);
 });
 
+test('viewing progress and posting a snapshot still allow further exploration', async () => {
+  const store = createMemoryStore();
+  const cave = await caveOf(store, caveDate(MONDAY).week);
+  const path = route(
+    cave.floor,
+    cave.entries[0] as number,
+    cave.relics[0] as number,
+    0
+  );
+
+  assert.equal((await getResult(store, ada, MONDAY)).started, false);
+  await takeSteps(store, ada, path.slice(0, 1), MONDAY);
+  const before = await getResult(store, ada, MONDAY);
+  const snapshot = await claimShare(store, ada, MONDAY);
+  assert.equal(before.started, true);
+  assert.equal(snapshot, before.shareText);
+  await takeSteps(store, ada, path.slice(1, 3), MONDAY);
+  const after = await getResult(store, ada, MONDAY);
+
+  assert.equal(after.tilesToday, before.tilesToday + 2);
+  assert.match(snapshot, /1 tile lit/);
+  assert.match(after.shareText, /3 tiles lit/);
+  assert.equal(after.shared, true);
+  await assert.rejects(claimShare(store, ada, MONDAY), GameError);
+});
+
 test('a refill tops the lantern up without moving the explorer or touching score', async () => {
   const store = createMemoryStore();
   const cave = await caveOf(store, caveDate(MONDAY).week);

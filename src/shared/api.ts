@@ -163,9 +163,11 @@ export type ResultResponse = {
   msToReset: number;
   deeds: DeedView[];
   title: RankView;
+  /** True after the first valid step today, when sharing becomes available. */
+  started: boolean;
   /** True once today's result has been posted as a comment. */
   shared: boolean;
-  /** The comment that "Post my result" would write. */
+  /** The snapshot of current progress available to share. */
   shareText: string;
 };
 

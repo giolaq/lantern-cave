@@ -770,6 +770,7 @@ export const getResult = async (
     msToReset: date.msToReset,
     deeds: deedViews(date, s),
     title: rankFor(Number(lifeTiles ?? 0)),
+    started: s.started,
     shared: s.shared,
   };
   return { ...result, shareText: shareText(result, date.dayIdx) };

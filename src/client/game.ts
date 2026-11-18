@@ -320,7 +320,7 @@ const refreshHud = (bump = false): void => {
   }
   tipEl.textContent = currentTip();
   const spent = session.loggedIn && light <= 0;
-  endBtn.textContent = spent ? 'See today’s result' : 'End descent';
+  endBtn.textContent = spent ? 'See today’s result' : 'View progress';
   endBtn.classList.toggle('ready', spent);
   endBtn.hidden = !session.loggedIn;
   deedsEl.hidden = !session.loggedIn;
@@ -617,13 +617,32 @@ const avatarBadge = (url: string | null): HTMLElement => {
   return badge;
 };
 
+const showShareState = (started: boolean, posted: boolean): void => {
+  const canPost = started && !posted;
+  el('share-preview').hidden = !canPost;
+  shareBtn.hidden = !canPost;
+  shareBtn.disabled = !canPost;
+  setText(
+    'share-note',
+    posted
+      ? 'Your snapshot is in the comments. It stays as posted while your progress here updates.'
+      : !started
+      ? 'Take a step to start today’s snapshot.'
+      : 'You can post one snapshot today. Later steps won’t change the comment.'
+  );
+};
+
 const showResult = async (): Promise<void> => {
   if (!session || !session.loggedIn) return;
   try {
     const r = await call<ResultResponse>('/api/end', {});
-    setText('card-kicker', `Day ${session.dayIdx + 1} of ${REGION_COUNT}`);
-    setText('card-title', r.todayRegion);
+    setText('card-kicker', `Day ${session.dayIdx + 1} · ${r.todayRegion}`);
+    setText('card-title', light > 0 ? 'Your progress' : 'Today’s result');
     setText('st-tiles', String(r.tilesToday));
+    setText(
+      'st-tiles-label',
+      r.tilesToday === 1 ? 'tile you lit today' : 'tiles you lit today'
+    );
     setText('st-streak', String(r.streak));
     setText('st-rank', r.rank > 0 ? `#${r.rank}` : '–');
     setText(
@@ -701,15 +720,15 @@ const showResult = async (): Promise<void> => {
       .split('  \n')
       .map((line) => escapeHtml(line).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>'))
       .join('<br>');
-    shareBtn.disabled = r.shared;
-    shareBtn.textContent = r.shared
-      ? 'Posted in the comments'
-      : 'Post my result in the comments';
+    showShareState(r.started, r.shared);
     setText(
       'card-close',
       light > 0 ? `Keep exploring (${light} light left)` : 'Back to the map'
     );
+    el<HTMLDetailsElement>('result-details').open = false;
     veilEl.hidden = false;
+    el('card').scrollTop = 0;
+    el('card-close').focus({ preventScroll: true });
   } catch (error) {
     toast(
       error instanceof Error ? error.message : 'Could not load your result.'
@@ -721,7 +740,8 @@ shareBtn.addEventListener('click', async () => {
   shareBtn.disabled = true;
   try {
     await call<ShareResponse>('/api/share', {});
-    shareBtn.textContent = 'Posted in the comments';
+    showShareState(true, true);
+    el('card-close').focus({ preventScroll: true });
   } catch (error) {
     shareBtn.disabled = false;
     toast(
@@ -733,6 +753,7 @@ shareBtn.addEventListener('click', async () => {
 endBtn.addEventListener('click', () => void showResult());
 el('card-close').addEventListener('click', () => {
   veilEl.hidden = true;
+  endBtn.focus();
 });
 
 // ---- Input ------------------------------------------------------------------
