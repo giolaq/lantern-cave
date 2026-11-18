@@ -207,7 +207,11 @@ const server = createServer(async (req, res) => {
       let body: { path?: number[]; phrase?: number; idx?: number };
       try {
         const parsed = raw ? JSON.parse(raw) : {};
-        if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) {
+        if (
+          typeof parsed !== 'object' ||
+          parsed === null ||
+          Array.isArray(parsed)
+        ) {
           return send(400, {
             type: 'error',
             message: 'Request body must be a JSON object',

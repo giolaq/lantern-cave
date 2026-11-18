@@ -10,17 +10,24 @@ let serverPort: number;
 before(async () => {
   // Start the preview server on a random free port
   await new Promise<void>((resolve, reject) => {
-    serverProcess = spawn('node', [
-      '--experimental-strip-types',
-      '--no-warnings=ExperimentalWarning',
-      'tools/preview.ts',
-    ], {
-      env: { ...process.env, PORT: '0' },
-      cwd: import.meta.dirname + '/..',
-    });
+    serverProcess = spawn(
+      'node',
+      [
+        '--experimental-strip-types',
+        '--no-warnings=ExperimentalWarning',
+        'tools/preview.ts',
+      ],
+      {
+        env: { ...process.env, PORT: '0' },
+        cwd: import.meta.dirname + '/..',
+      }
+    );
 
     let output = '';
-    const timeout = setTimeout(() => reject(new Error('Server start timeout')), 10000);
+    const timeout = setTimeout(
+      () => reject(new Error('Server start timeout')),
+      10000
+    );
 
     serverProcess.stdout?.on('data', (data) => {
       output += data.toString();
@@ -51,7 +58,10 @@ after(() => {
   }
 });
 
-const post = async (path: string, body: string): Promise<{ status: number; json: unknown }> => {
+const post = async (
+  path: string,
+  body: string
+): Promise<{ status: number; json: unknown }> => {
   const res = await fetch(`http://localhost:${serverPort}${path}`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
@@ -64,61 +74,94 @@ const post = async (path: string, body: string): Promise<{ status: number; json:
 test('malformed JSON returns 400 with helpful error message', async () => {
   const { status, json } = await post('/api/step', '{invalid json}');
   assert.equal(status, 400);
-  assert.deepEqual(json, { type: 'error', message: 'Invalid JSON in request body' });
+  assert.deepEqual(json, {
+    type: 'error',
+    message: 'Invalid JSON in request body',
+  });
 });
 
 test('incomplete JSON returns 400', async () => {
   const { status, json } = await post('/api/step', '{"path": [1, 2, 3');
   assert.equal(status, 400);
-  assert.deepEqual(json, { type: 'error', message: 'Invalid JSON in request body' });
+  assert.deepEqual(json, {
+    type: 'error',
+    message: 'Invalid JSON in request body',
+  });
 });
 
 test('JSON array instead of object returns 400', async () => {
   const { status, json } = await post('/api/step', '[1, 2, 3]');
   assert.equal(status, 400);
-  assert.deepEqual(json, { type: 'error', message: 'Request body must be a JSON object' });
+  assert.deepEqual(json, {
+    type: 'error',
+    message: 'Request body must be a JSON object',
+  });
 });
 
 test('JSON number instead of object returns 400', async () => {
   const { status, json } = await post('/api/step', '123');
   assert.equal(status, 400);
-  assert.deepEqual(json, { type: 'error', message: 'Request body must be a JSON object' });
+  assert.deepEqual(json, {
+    type: 'error',
+    message: 'Request body must be a JSON object',
+  });
 });
 
 test('JSON null instead of object returns 400', async () => {
   const { status, json } = await post('/api/step', 'null');
   assert.equal(status, 400);
-  assert.deepEqual(json, { type: 'error', message: 'Request body must be a JSON object' });
+  assert.deepEqual(json, {
+    type: 'error',
+    message: 'Request body must be a JSON object',
+  });
 });
 
 test('path field as string returns 400', async () => {
   const { status, json } = await post('/api/step', '{"path": "not-an-array"}');
   assert.equal(status, 400);
-  assert.deepEqual(json, { type: 'error', message: 'Field "path" must be an array' });
+  assert.deepEqual(json, {
+    type: 'error',
+    message: 'Field "path" must be an array',
+  });
 });
 
 test('path field as number returns 400', async () => {
   const { status, json } = await post('/api/step', '{"path": 123}');
   assert.equal(status, 400);
-  assert.deepEqual(json, { type: 'error', message: 'Field "path" must be an array' });
+  assert.deepEqual(json, {
+    type: 'error',
+    message: 'Field "path" must be an array',
+  });
 });
 
 test('path field as object returns 400', async () => {
-  const { status, json } = await post('/api/step', '{"path": {"invalid": true}}');
+  const { status, json } = await post(
+    '/api/step',
+    '{"path": {"invalid": true}}'
+  );
   assert.equal(status, 400);
-  assert.deepEqual(json, { type: 'error', message: 'Field "path" must be an array' });
+  assert.deepEqual(json, {
+    type: 'error',
+    message: 'Field "path" must be an array',
+  });
 });
 
 test('path with non-numeric elements is accepted (game logic handles it)', async () => {
   // The game logic accepts arrays but validates the contents itself
-  const { status, json } = await post('/api/step', '{"path": ["not", "numbers"]}');
+  const { status, json } = await post(
+    '/api/step',
+    '{"path": ["not", "numbers"]}'
+  );
   assert.equal(status, 200);
   assert.equal((json as { type?: string })?.type, 'step');
 });
 
 test('phrase as string is handled by game logic', async () => {
   // Game logic returns 400 with its own error message for invalid phrase values
-  const { status, json } = await post('/api/sign', '{"phrase": "not-a-number"}');
+  const { status, json } = await post(
+    '/api/sign',
+    '{"phrase": "not-a-number"}'
+  );
   assert.equal(status, 400);
   assert.equal((json as { type?: string })?.type, 'error');
   // Game logic handles validation, just verify it doesn't crash
@@ -145,7 +188,10 @@ test('valid JSON object is accepted', async () => {
 });
 
 test('deeply nested JSON is accepted', async () => {
-  const { status, json } = await post('/api/step', '{"path": [], "nested": {"deep": {"very": {"deep": "value"}}}}');
+  const { status, json } = await post(
+    '/api/step',
+    '{"path": [], "nested": {"deep": {"very": {"deep": "value"}}}}'
+  );
   assert.equal(status, 200);
   assert.equal((json as { type?: string })?.type, 'step');
 });
