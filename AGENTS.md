@@ -52,6 +52,9 @@ Use this loop for every agent-driven change:
   - Blast radius classification (see below)
   - Review level (see below)
 - PR must pass CI before requesting review
+- **CI must run acceptance tests with no manual setup** — tests start any servers or fixtures themselves; if a test requires manual intervention, it cannot prove the change works in CI
+- **Proof must include GitHub check results** — show the actual CI status on the PR's latest commit, not only local runs
+- **Review the final diff before reporting** — check for leftover scratch code, debug logs, or commented-out experiments
 
 ### 5. Report Back
 
