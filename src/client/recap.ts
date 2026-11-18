@@ -1,6 +1,13 @@
 import { navigateTo } from '@devvit/web/client';
 import type { RecapResponse } from '../shared/api.ts';
-import { CAVE_W, REGION_COUNT, REGION_H, idxX, idxY, regionOf } from '../shared/cave.ts';
+import {
+  CAVE_W,
+  REGION_COUNT,
+  REGION_H,
+  idxX,
+  idxY,
+  regionOf,
+} from '../shared/cave.ts';
 
 const el = <T extends HTMLElement>(id: string): T => {
   const node = document.getElementById(id);
@@ -78,18 +85,21 @@ const draw = (now: number): void => {
   ctx.clearRect(0, 0, canvas.width, canvas.height);
 
   for (let r = 0; r < recap.open; r++) {
-    ctx.fillStyle = r % 2 === 0 ? 'rgba(236,229,211,0.025)' : 'rgba(236,229,211,0.045)';
+    ctx.fillStyle =
+      r % 2 === 0 ? 'rgba(236,229,211,0.025)' : 'rgba(236,229,211,0.045)';
     ctx.fillRect(r * REGION_H * cell, 0, REGION_H * cell, CAVE_W * cell);
   }
 
   ctx.fillStyle = 'rgba(120,130,150,0.22)';
-  for (const i of recap.unwalked) ctx.fillRect(idxY(i) * cell, idxX(i) * cell, cell, cell);
+  for (const i of recap.unwalked)
+    ctx.fillRect(idxY(i) * cell, idxX(i) * cell, cell, cell);
 
   const accents = recap.regions.map((r) => hexToRgb(r.accent));
   for (const i of recap.trod) {
     const r = regionOf(i);
     // Within a region, tiles light from its top row down, like the day's descent.
-    const at = r * REGION_MS + ((idxY(i) % REGION_H) / REGION_H) * REGION_MS * 1.4;
+    const at =
+      r * REGION_MS + ((idxY(i) % REGION_H) / REGION_H) * REGION_MS * 1.4;
     const k = Math.min(1, Math.max(0, (t - at) / 260));
     if (k <= 0) continue;
     const [cr, cg, cb] = accents[r] ?? [242, 176, 74];
@@ -97,7 +107,12 @@ const draw = (now: number): void => {
     ctx.fillRect(idxY(i) * cell, idxX(i) * cell, cell, cell);
     if (k < 1) {
       ctx.fillStyle = `rgba(255,236,200,${(1 - k) * 0.8})`;
-      ctx.fillRect(idxY(i) * cell - cell * 0.3, idxX(i) * cell - cell * 0.3, cell * 1.6, cell * 1.6);
+      ctx.fillRect(
+        idxY(i) * cell - cell * 0.3,
+        idxX(i) * cell - cell * 0.3,
+        cell * 1.6,
+        cell * 1.6
+      );
     }
   }
 
@@ -126,8 +141,12 @@ const draw = (now: number): void => {
 };
 
 const render = (r: RecapResponse): void => {
-  el('kicker').textContent = r.final ? 'The week’s map' : `The map so far · day ${r.open} of ${REGION_COUNT}`;
-  el('title').textContent = r.final ? 'Everything we lit together' : 'What we have lit so far';
+  el('kicker').textContent = r.final
+    ? 'The week’s map'
+    : `The map so far · day ${r.open} of ${REGION_COUNT}`;
+  el('title').textContent = r.final
+    ? 'Everything we lit together'
+    : 'What we have lit so far';
 
   el('bands').replaceChildren(
     ...r.regions.map((region) => {
@@ -141,7 +160,9 @@ const render = (r: RecapResponse): void => {
   const pct = r.total > 0 ? Math.round((r.mapped / r.total) * 100) : 0;
   el('st-pct').textContent = `${pct}%`;
   el('st-explorers').textContent = String(r.explorers);
-  el('st-relics').textContent = `${r.regions.filter((g) => g.relicBy).length}/${r.regions.length}`;
+  el('st-relics').textContent = `${r.regions.filter((g) => g.relicBy).length}/${
+    r.regions.length
+  }`;
 
   el('relics').replaceChildren(
     ...r.regions.map((g) => {
@@ -156,16 +177,27 @@ const render = (r: RecapResponse): void => {
 
   el('leaders').replaceChildren(
     ...(r.leaders.length > 0
-      ? r.leaders.map((l, n) => row(span(String(n + 1), 'dim'), avatarBadge(l.avatar), span(`u/${l.name}`, 'grow'), span(String(l.score), 'dim')))
+      ? r.leaders.map((l, n) =>
+          row(
+            span(String(n + 1), 'dim'),
+            avatarBadge(l.avatar),
+            span(`u/${l.name}`, 'grow'),
+            span(String(l.score), 'dim')
+          )
+        )
       : [row(span('Nobody has entered yet.', 'dim'))])
   );
 
   const top = r.cartographers[0];
   el('cartographer').textContent = top
-    ? `u/${top.name} was first to light ${top.tiles} ${top.tiles === 1 ? 'tile' : 'tiles'}, more than anyone.`
+    ? `u/${top.name} was first to light ${top.tiles} ${
+        top.tiles === 1 ? 'tile' : 'tiles'
+      }, more than anyone.`
     : '';
   el('sign').textContent = r.topSign
-    ? `Most-kindled sign: “${r.topSign.phrase}” by u/${r.topSign.by}, kindled ${r.topSign.kindles} ${r.topSign.kindles === 1 ? 'time' : 'times'}.`
+    ? `Most-kindled sign: “${r.topSign.phrase}” by u/${r.topSign.by}, kindled ${
+        r.topSign.kindles
+      } ${r.topSign.kindles === 1 ? 'time' : 'times'}.`
     : '';
 
   const go = el<HTMLButtonElement>('go');
@@ -174,7 +206,9 @@ const render = (r: RecapResponse): void => {
   if (url) go.onclick = () => navigateTo(url);
   el('foot').textContent = r.final
     ? 'The cave has closed. A new one opens every Monday, and nobody has seen it yet.'
-    : `${REGION_COUNT - r.open} more ${REGION_COUNT - r.open === 1 ? 'region opens' : 'regions open'} this week, one a day at 00:00 UTC.`;
+    : `${REGION_COUNT - r.open} more ${
+        REGION_COUNT - r.open === 1 ? 'region opens' : 'regions open'
+      } this week, one a day at 00:00 UTC.`;
 };
 
 const replay = (): void => {
@@ -189,7 +223,9 @@ window.addEventListener('resize', () => {
 const load = async (): Promise<void> => {
   try {
     const res = await fetch('/api/recap');
-    const body = (await res.json()) as RecapResponse | { type: 'error'; message: string };
+    const body = (await res.json()) as
+      | RecapResponse
+      | { type: 'error'; message: string };
     if (body.type !== 'recap') {
       el('title').textContent = body.message;
       return;
@@ -200,7 +236,8 @@ const load = async (): Promise<void> => {
     replay();
     requestAnimationFrame(draw);
   } catch {
-    el('title').textContent = 'The map would not unroll. Try again in a moment.';
+    el('title').textContent =
+      'The map would not unroll. Try again in a moment.';
   }
 };
 

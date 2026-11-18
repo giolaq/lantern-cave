@@ -18,16 +18,25 @@ const load = async (): Promise<void> => {
     const res = await fetch('/api/summary');
     if (!res.ok) return;
     const s = (await res.json()) as SummaryResponse;
-    el('kicker').textContent = `Day ${s.dayIdx + 1} of ${REGION_COUNT} · ${THEMES[s.theme].tagline}`;
+    el('kicker').textContent = `Day ${s.dayIdx + 1} of ${REGION_COUNT} · ${
+      THEMES[s.theme].tagline
+    }`;
     document.body.dataset.theme = s.theme;
     el('title').textContent = s.regionName;
     el('blurb').textContent = s.regionBlurb;
-    const pct = s.community.total > 0 ? Math.round((s.community.mapped / s.community.total) * 100) : 0;
+    const pct =
+      s.community.total > 0
+        ? Math.round((s.community.mapped / s.community.total) * 100)
+        : 0;
     el('pct').textContent = `${pct}%`;
     el('fill').style.width = `${pct}%`;
     const who =
-      s.community.explorersToday === 1 ? '1 explorer today' : `${s.community.explorersToday} explorers today`;
-    const relic = s.relicFoundBy ? `relic found by u/${s.relicFoundBy}` : 'relic still hidden';
+      s.community.explorersToday === 1
+        ? '1 explorer today'
+        : `${s.community.explorersToday} explorers today`;
+    const relic = s.relicFoundBy
+      ? `relic found by u/${s.relicFoundBy}`
+      : 'relic still hidden';
     el('sub').textContent = `${who} · ${relic}`;
     const mine: string[] = [];
     if (s.rankTitle) mine.push(s.rankTitle);

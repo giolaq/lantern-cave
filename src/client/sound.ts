@@ -22,11 +22,15 @@ try {
 export const unlockSound = (): void => {
   try {
     // Without this, the iPhone silent switch mutes Web Audio. The in-game mute button still works.
-    const session = (navigator as unknown as { audioSession?: { type: string } }).audioSession;
+    const session = (
+      navigator as unknown as { audioSession?: { type: string } }
+    ).audioSession;
     if (session && session.type !== 'playback') session.type = 'playback';
     if (!ac) {
       const Ctx =
-        window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+        window.AudioContext ??
+        (window as unknown as { webkitAudioContext?: typeof AudioContext })
+          .webkitAudioContext;
       if (!Ctx) return;
       ac = new Ctx();
       master = ac.createGain();
@@ -70,7 +74,8 @@ export const isMuted = (): boolean => muted;
 
 export const setMuted = (next: boolean): void => {
   muted = next;
-  if (ac && master) master.gain.setTargetAtTime(next ? 0 : LEVEL, ac.currentTime, 0.02);
+  if (ac && master)
+    master.gain.setTargetAtTime(next ? 0 : LEVEL, ac.currentTime, 0.02);
   try {
     localStorage.setItem('lantern-muted', next ? '1' : '0');
   } catch {
@@ -113,7 +118,8 @@ const noise = (
   const frames = Math.ceil(ac.sampleRate * length);
   const buffer = ac.createBuffer(1, frames, ac.sampleRate);
   const data = buffer.getChannelData(0);
-  for (let n = 0; n < frames; n++) data[n] = (Math.random() * 2 - 1) * (1 - n / frames);
+  for (let n = 0; n < frames; n++)
+    data[n] = (Math.random() * 2 - 1) * (1 - n / frames);
   const src = ac.createBufferSource();
   src.buffer = buffer;
   const filter = ac.createBiquadFilter();
@@ -126,8 +132,10 @@ const noise = (
 };
 
 // Tiles lit in a row walk up a scale, so a walk always sounds like a tune.
-const scale = (root: number, steps: readonly number[]) => (n: number): number =>
-  root * 2 ** ((steps[n % steps.length] as number) / 12);
+const scale =
+  (root: number, steps: readonly number[]) =>
+  (n: number): number =>
+    root * 2 ** ((steps[n % steps.length] as number) / 12);
 const PENTATONIC = [0, 2, 4, 7, 9, 12, 14, 16, 19, 21, 24];
 const MINOR = [0, 3, 5, 7, 10, 12, 15, 17, 19, 22, 24];
 const semis = (root: number, s: number): number => root * 2 ** (s / 12);
@@ -161,7 +169,9 @@ const CAVE: Kit = {
     tone(caveNote(n), d + 0.19, 0.32, 0.09, 'triangle');
   },
   flask: () => {
-    [0, 4, 7, 12].forEach((s, n) => tone(semis(660, s), n * 0.07, 0.4, 0.3, 'triangle'));
+    [0, 4, 7, 12].forEach((s, n) =>
+      tone(semis(660, s), n * 0.07, 0.4, 0.3, 'triangle')
+    );
     noise(0, 0.25, 0.2, 3000);
   },
   relic: () => {
@@ -188,7 +198,8 @@ const CAVE: Kit = {
 
 // The forest: leaves underfoot, wooden marimba notes, birdsong.
 const forestNote = scale(330, PENTATONIC);
-const chirp = (d: number, from: number, to: number, volume = 0.22): void => tone(from, d, 0.09, volume, 'sine', to);
+const chirp = (d: number, from: number, to: number, volume = 0.22): void =>
+  tone(from, d, 0.09, volume, 'sine', to);
 const FOREST: Kit = {
   step: (d) => {
     noise(d, 0.07, 0.6, 2600, 'bandpass');
@@ -202,10 +213,14 @@ const FOREST: Kit = {
   },
   flask: () => {
     // Bubbles rising in the oil.
-    [0, 0.08, 0.16, 0.22].forEach((t, n) => tone(260 + n * 90, t, 0.12, 0.3, 'sine', 700 + n * 160));
+    [0, 0.08, 0.16, 0.22].forEach((t, n) =>
+      tone(260 + n * 90, t, 0.12, 0.3, 'sine', 700 + n * 160)
+    );
   },
   relic: () => {
-    [0, 4, 7, 12, 16].forEach((s, n) => tone(semis(262, s), n * 0.13, 1.6 - n * 0.12, 0.3));
+    [0, 4, 7, 12, 16].forEach((s, n) =>
+      tone(semis(262, s), n * 0.13, 1.6 - n * 0.12, 0.3)
+    );
     tone(65, 0, 1.6, 0.4);
     chirp(0.9, 2200, 3200);
     chirp(1.02, 2600, 3600);
@@ -242,11 +257,17 @@ const NEON: Kit = {
     tone(neonNote(n) * 2, d + 0.06, 0.08, 0.06, 'square');
   },
   flask: () => {
-    [0, 3, 7, 12, 15, 19, 24, 27].forEach((s, n) => tone(semis(440, s), n * 0.035, 0.09, 0.21, 'square'));
+    [0, 3, 7, 12, 15, 19, 24, 27].forEach((s, n) =>
+      tone(semis(440, s), n * 0.035, 0.09, 0.21, 'square')
+    );
   },
   relic: () => {
-    [0, 3, 7, 10, 12].forEach((s) => tone(semis(220, s), 0, 1.4, 0.12, 'sawtooth'));
-    [0, 7, 12, 19, 24].forEach((s, n) => tone(semis(880, s), 0.1 + n * 0.07, 0.12, 0.1, 'square'));
+    [0, 3, 7, 10, 12].forEach((s) =>
+      tone(semis(220, s), 0, 1.4, 0.12, 'sawtooth')
+    );
+    [0, 7, 12, 19, 24].forEach((s, n) =>
+      tone(semis(880, s), 0.1 + n * 0.07, 0.12, 0.1, 'square')
+    );
     tone(55, 0, 1.6, 0.5, 'sine');
     tone(200, 0, 0.6, 0.12, 'sawtooth', 1600);
   },

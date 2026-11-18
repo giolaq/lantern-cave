@@ -10,7 +10,14 @@
 import { readFile } from 'node:fs/promises';
 import { createServer } from 'node:http';
 import { extname, join, normalize } from 'node:path';
-import { caveDate, idxX, idxY, regionOf, toIdx, CAVE_W } from '../src/shared/cave.ts';
+import {
+  caveDate,
+  idxX,
+  idxY,
+  regionOf,
+  toIdx,
+  CAVE_W,
+} from '../src/shared/cave.ts';
 import {
   GameError,
   caveOf,
@@ -52,13 +59,33 @@ const seedCrowd = async (): Promise<void> => {
   let rand = 7;
   const next = (): number => (rand = (rand * 48271) % 2147483647) / 2147483647;
   for (let n = 0; n < 6; n++) {
-    const player = { id: `t2_sim${n}`, name: ['moss_and_ember', 'deepwalker', 'quietgeode', 'lampwright', 'stalactight', 'echo_cartographer'][n] as string };
+    const player = {
+      id: `t2_sim${n}`,
+      name: [
+        'moss_and_ember',
+        'deepwalker',
+        'quietgeode',
+        'lampwright',
+        'stalactight',
+        'echo_cartographer',
+      ][n] as string,
+    };
     // One of them has no Snoovatar, to show the fallback figure.
-    await rememberAvatar(store, player.name, n === 3 ? null : fakeAvatar(n * 57));
+    await rememberAvatar(
+      store,
+      player.name,
+      n === 3 ? null : fakeAvatar(n * 57)
+    );
     let pos = (await getSession(store, player, now)).pos;
     for (let step = 0; step < 90; step++) {
       const options: number[] = [];
-      for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, 1], [0, -1]] as const) {
+      for (const [dx, dy] of [
+        [1, 0],
+        [-1, 0],
+        [0, 1],
+        [0, 1],
+        [0, -1],
+      ] as const) {
         const x = idxX(pos) + dx;
         const y = idxY(pos) + dy;
         if (x < 0 || y < 0 || x >= CAVE_W) continue;
@@ -66,10 +93,18 @@ const seedCrowd = async (): Promise<void> => {
         if (cave.floor[i] === 1 && regionOf(i) <= date.dayIdx) options.push(i);
       }
       if (options.length === 0) break;
-      const out = await takeSteps(store, player, [options[Math.floor(next() * options.length)] as number], now);
+      const out = await takeSteps(
+        store,
+        player,
+        [options[Math.floor(next() * options.length)] as number],
+        now
+      );
       pos = out.pos;
       // Half of them leave a sign somewhere along the way.
-      if (n % 2 === 0 && step === 20 + n * 9) await placeSign(store, player, (n * 3 + 1) % 8, now).catch(() => undefined);
+      if (n % 2 === 0 && step === 20 + n * 9)
+        await placeSign(store, player, (n * 3 + 1) % 8, now).catch(
+          () => undefined
+        );
     }
   }
 };
@@ -77,8 +112,12 @@ const seedCrowd = async (): Promise<void> => {
 const server = createServer(async (req, res) => {
   const url = new URL(req.url ?? '/', `http://localhost:${port}`);
   const referer = req.headers.referer ? new URL(req.headers.referer) : url;
-  const name = url.searchParams.get('user') ?? referer.searchParams.get('user') ?? 'you';
-  const player = name === 'anon' ? { id: null, name: 'traveller' } : { id: `t2_${name}`, name };
+  const name =
+    url.searchParams.get('user') ?? referer.searchParams.get('user') ?? 'you';
+  const player =
+    name === 'anon'
+      ? { id: null, name: 'traveller' }
+      : { id: `t2_${name}`, name };
   const send = (status: number, body: unknown): void => {
     res.writeHead(status, { 'Content-Type': 'application/json' });
     res.end(JSON.stringify(body));
@@ -94,61 +133,128 @@ const server = createServer(async (req, res) => {
       const queue = [from];
       for (let head = 0; head < queue.length; head++) {
         const cur = queue[head] as number;
-        for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]] as const) {
+        for (const [dx, dy] of [
+          [1, 0],
+          [-1, 0],
+          [0, 1],
+          [0, -1],
+        ] as const) {
           const x = idxX(cur) + dx;
           const y = idxY(cur) + dy;
           if (x < 0 || y < 0 || x >= CAVE_W) continue;
           const n = toIdx(x, y);
-          if (cave.floor[n] !== 1 || prev.has(n) || regionOf(n) > date.dayIdx) continue;
+          if (cave.floor[n] !== 1 || prev.has(n) || regionOf(n) > date.dayIdx)
+            continue;
           prev.set(n, cur);
           queue.push(n);
         }
       }
       const path: number[] = [];
-      for (let at = cave.relics[date.dayIdx] as number; at !== from; at = prev.get(at) as number) path.unshift(at);
+      for (
+        let at = cave.relics[date.dayIdx] as number;
+        at !== from;
+        at = prev.get(at) as number
+      )
+        path.unshift(at);
       path.pop();
       // A helper lights the way so the explorer keeps their light.
-      await takeSteps(store, { id: 't2_pathlighter', name: 'pathlighter' }, path, Date.now());
-      const out = await takeSteps(store, { id: player.id, name: player.name }, path, Date.now());
+      await takeSteps(
+        store,
+        { id: 't2_pathlighter', name: 'pathlighter' },
+        path,
+        Date.now()
+      );
+      const out = await takeSteps(
+        store,
+        { id: player.id, name: player.name },
+        path,
+        Date.now()
+      );
       return send(200, { pos: out.pos, light: out.light });
     }
-    if (url.pathname === '/api/summary') return send(200, await getSummary(store, player, Date.now()));
-    if (url.pathname === '/api/session') return send(200, await getSession(store, player, Date.now()));
+    if (url.pathname === '/api/summary')
+      return send(200, await getSummary(store, player, Date.now()));
+    if (url.pathname === '/api/session')
+      return send(200, await getSession(store, player, Date.now()));
     if (url.pathname === '/api/recap') {
-      const week = Number(url.searchParams.get('week') ?? referer.searchParams.get('week') ?? caveDate(Date.now()).week);
-      return send(200, { ...(await getRecap(store, week, Date.now())), todayUrl: `http://localhost:${port}/game.html` });
+      const week = Number(
+        url.searchParams.get('week') ??
+          referer.searchParams.get('week') ??
+          caveDate(Date.now()).week
+      );
+      return send(200, {
+        ...(await getRecap(store, week, Date.now())),
+        todayUrl: `http://localhost:${port}/game.html`,
+      });
     }
-    if (['/api/step', '/api/end', '/api/sign', '/api/kindle', '/api/share', '/api/refill'].includes(url.pathname)) {
-      if (!player.id) return send(401, { type: 'error', message: 'Log in to Reddit to explore the cave.' });
+    if (
+      [
+        '/api/step',
+        '/api/end',
+        '/api/sign',
+        '/api/kindle',
+        '/api/share',
+        '/api/refill',
+      ].includes(url.pathname)
+    ) {
+      if (!player.id)
+        return send(401, {
+          type: 'error',
+          message: 'Log in to Reddit to explore the cave.',
+        });
       let raw = '';
       for await (const chunk of req) raw += chunk;
-      const body = raw ? (JSON.parse(raw) as { path?: number[]; phrase?: number; idx?: number }) : {};
+      const body = raw
+        ? (JSON.parse(raw) as {
+            path?: number[];
+            phrase?: number;
+            idx?: number;
+          })
+        : {};
       const who = { id: player.id, name: player.name };
       // Locally everyone counts as a moderator.
-      if (url.pathname === '/api/refill') return send(200, await refillLight(store, who, Date.now()));
-      if (url.pathname === '/api/sign') return send(200, await placeSign(store, who, body.phrase ?? -1, Date.now()));
-      if (url.pathname === '/api/kindle') return send(200, await kindleSign(store, who, body.idx ?? -1, Date.now()));
+      if (url.pathname === '/api/refill')
+        return send(200, await refillLight(store, who, Date.now()));
+      if (url.pathname === '/api/sign')
+        return send(
+          200,
+          await placeSign(store, who, body.phrase ?? -1, Date.now())
+        );
+      if (url.pathname === '/api/kindle')
+        return send(
+          200,
+          await kindleSign(store, who, body.idx ?? -1, Date.now())
+        );
       if (url.pathname === '/api/share') {
         const text = await claimShare(store, who, Date.now());
         console.log(`[preview] comment by u/${who.name}: ${text}`);
         return send(200, { type: 'share', text });
       }
-      if (url.pathname === '/api/end') return send(200, await getResult(store, who, Date.now()));
-      return send(200, await takeSteps(store, who, body.path ?? [], Date.now()));
+      if (url.pathname === '/api/end')
+        return send(200, await getResult(store, who, Date.now()));
+      return send(
+        200,
+        await takeSteps(store, who, body.path ?? [], Date.now())
+      );
     }
 
     const file = normalize(url.pathname === '/' ? '/game.html' : url.pathname);
     const target = join(root, file);
     if (!target.startsWith(root)) throw new Error('outside root');
     const data = await readFile(target);
-    res.writeHead(200, { 'Content-Type': types[extname(file)] ?? 'application/octet-stream' });
+    res.writeHead(200, {
+      'Content-Type': types[extname(file)] ?? 'application/octet-stream',
+    });
     res.end(data);
   } catch (error) {
-    if (error instanceof GameError) return send(400, { type: 'error', message: error.message });
+    if (error instanceof GameError)
+      return send(400, { type: 'error', message: error.message });
     res.writeHead(404);
     res.end('Not found');
   }
 });
 
 if (process.argv.includes('--seed-crowd')) await seedCrowd();
-server.listen(port, () => console.log(`Lantern preview: http://localhost:${port}/game.html`));
+server.listen(port, () =>
+  console.log(`Lantern preview: http://localhost:${port}/game.html`)
+);

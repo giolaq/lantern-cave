@@ -27,7 +27,8 @@ export type RankView = {
 
 export const rankFor = (tiles: number): RankView => {
   let at = 0;
-  for (let n = 0; n < RANKS.length; n++) if (tiles >= (RANKS[n] as Rank).at) at = n;
+  for (let n = 0; n < RANKS.length; n++)
+    if (tiles >= (RANKS[n] as Rank).at) at = n;
   const rank = RANKS[at] as Rank;
   const next = RANKS[at + 1];
   return {
@@ -69,7 +70,9 @@ const ROTATING: readonly DeedId[] = ['tiles', 'flask', 'depth', 'sign'];
 export const deedsFor = (dayNum: number, lastRegion: boolean): DeedId[] => {
   const pool = lastRegion ? ROTATING.filter((d) => d !== 'depth') : ROTATING;
   const a = ((dayNum % pool.length) + pool.length) % pool.length;
-  const b = (a + 1 + (Math.floor(dayNum / pool.length) % (pool.length - 1))) % pool.length;
+  const b =
+    (a + 1 + (Math.floor(dayNum / pool.length) % (pool.length - 1))) %
+    pool.length;
   return ['relic', pool[a] as DeedId, pool[b] as DeedId];
 };
 

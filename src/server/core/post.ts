@@ -14,7 +14,8 @@ const postOnce = async (
   const claimed = await redis.hSetNX(hash, key, 'pending');
   if (claimed !== 1) {
     const existing = await redis.hGet(hash, key);
-    if (existing && existing !== 'pending') return { id: existing, created: false };
+    if (existing && existing !== 'pending')
+      return { id: existing, created: false };
   }
   try {
     const post = await submit();
@@ -27,7 +28,10 @@ const postOnce = async (
 };
 
 /** Creates today's post once. */
-export const ensureDailyPost = async (): Promise<{ id: string; created: boolean }> => {
+export const ensureDailyPost = async (): Promise<{
+  id: string;
+  created: boolean;
+}> => {
   const now = Date.now();
   return postOnce('posts', String(caveDate(now).dayNum), () =>
     reddit.submitCustomPost({ title: postTitle(now) })
@@ -38,11 +42,17 @@ export const ensureDailyPost = async (): Promise<{ id: string; created: boolean 
  * Creates the recap post for an expedition: once when the week is over, or
  * once a day for a moderator's "map so far" post while it is still running.
  */
-export const ensureRecapPost = async (week: number): Promise<{ id: string; created: boolean }> => {
+export const ensureRecapPost = async (
+  week: number
+): Promise<{ id: string; created: boolean }> => {
   const now = Date.now();
   const date = caveDate(now);
   const key = week < date.week ? String(week) : `${week}:${date.dayNum}`;
   return postOnce('recaps', key, () =>
-    reddit.submitCustomPost({ title: recapTitle(week, now), entry: 'recap', postData: { week } })
+    reddit.submitCustomPost({
+      title: recapTitle(week, now),
+      entry: 'recap',
+      postData: { week },
+    })
   );
 };

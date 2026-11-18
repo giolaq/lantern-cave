@@ -26,7 +26,11 @@ body {
   max-width: 720px;
   margin: 0 auto;
   padding: 16px 16px 20px;
-  background: radial-gradient(70% 40% at 50% 0%, rgba(242, 176, 74, 0.14), rgba(242, 176, 74, 0) 70%);
+  background: radial-gradient(
+    70% 40% at 50% 0%,
+    rgba(242, 176, 74, 0.14),
+    rgba(242, 176, 74, 0) 70%
+  );
 }
 
 .head {

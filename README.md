@@ -20,6 +20,7 @@ A daily game for Reddit, built on Devvit Web. Everyone in the subreddit explores
    💎👣⬜ 2/3 deeds · relic found
    🔥 5-day streak · Torchbearer · 🗺️ 42% mapped together
    ```
+
 10. On Monday, when a new cave opens, the old one gets a **map post**: the whole week's shared map lighting up region by region, who found each relic, the top explorers and the most-kindled sign. Moderators can also post **the map so far** at any time from the subreddit menu.
 
 Lifetime tiles earn rank titles (Wanderer, Torchbearer, Pathfinder, Cartographer, Deepwalker, Lamplighter), shown as your user flair in the subreddit.
@@ -56,21 +57,21 @@ To preview the other themes, type `biome` or tap the region name five times. Thi
 
 ## Project layout
 
-| Path | What it holds |
-| --- | --- |
-| `src/shared/cave.ts` | Cave generation, tile helpers, the weekly calendar |
-| `src/shared/api.ts` | Request and response types shared by client and server |
-| `src/shared/lore.ts` | Rank titles, daily deeds and sign phrases |
-| `src/shared/themes.ts` | The three themes, their region names and the daily pick |
-| `src/server/core/game.ts` | All game rules; talks to Redis through a small `Store` type |
-| `src/server/core/store.ts` | The `Store` type and an in-memory version for tests |
-| `src/server/core/post.ts` | Creates the daily post exactly once |
-| `src/server/routes/` | `/api/*` endpoints for the client, `/internal/*` for Reddit |
-| `src/client/game.*` | The canvas game (expanded view) |
-| `src/client/sound.ts` | Synthesised sound effects |
-| `src/client/splash.*` | The inline post view |
-| `src/client/recap.*` | The weekly map post |
-| `tools/preview.ts` | Local preview server with an in-memory store |
+| Path                       | What it holds                                               |
+| -------------------------- | ----------------------------------------------------------- |
+| `src/shared/cave.ts`       | Cave generation, tile helpers, the weekly calendar          |
+| `src/shared/api.ts`        | Request and response types shared by client and server      |
+| `src/shared/lore.ts`       | Rank titles, daily deeds and sign phrases                   |
+| `src/shared/themes.ts`     | The three themes, their region names and the daily pick     |
+| `src/server/core/game.ts`  | All game rules; talks to Redis through a small `Store` type |
+| `src/server/core/store.ts` | The `Store` type and an in-memory version for tests         |
+| `src/server/core/post.ts`  | Creates the daily post exactly once                         |
+| `src/server/routes/`       | `/api/*` endpoints for the client, `/internal/*` for Reddit |
+| `src/client/game.*`        | The canvas game (expanded view)                             |
+| `src/client/sound.ts`      | Synthesised sound effects                                   |
+| `src/client/splash.*`      | The inline post view                                        |
+| `src/client/recap.*`       | The weekly map post                                         |
+| `tools/preview.ts`         | Local preview server with an in-memory store                |
 
 ## Run it
 
@@ -103,15 +104,15 @@ Installing the app creates the first post. Moderators can also use the subreddit
 
 ## Data in Redis
 
-| Key | Type | Holds |
-| --- | --- | --- |
-| `seeds` | hash | week number → secret cave seed |
-| `w:{week}:trod` | hash | tile index → first explorer to walk it |
-| `w:{week}:d:{day}:fresh` | hash | tiles first walked that day |
-| `w:{week}:relics` | hash | region → first finder |
-| `w:{week}:leaders` | sorted set | user id → weekly score |
-| `d:{day}:explorers` | sorted set | who played that day |
-| `d:{day}:p:{userId}` | hash | a player's position, light and finds for the day |
-| `streak:{userId}` | hash | last day played, current and best streak |
-| `names` | hash | user id → username |
-| `posts` | hash | day → post id |
+| Key                      | Type       | Holds                                            |
+| ------------------------ | ---------- | ------------------------------------------------ |
+| `seeds`                  | hash       | week number → secret cave seed                   |
+| `w:{week}:trod`          | hash       | tile index → first explorer to walk it           |
+| `w:{week}:d:{day}:fresh` | hash       | tiles first walked that day                      |
+| `w:{week}:relics`        | hash       | region → first finder                            |
+| `w:{week}:leaders`       | sorted set | user id → weekly score                           |
+| `d:{day}:explorers`      | sorted set | who played that day                              |
+| `d:{day}:p:{userId}`     | hash       | a player's position, light and finds for the day |
+| `streak:{userId}`        | hash       | last day played, current and best streak         |
+| `names`                  | hash       | user id → username                               |
+| `posts`                  | hash       | day → post id                                    |

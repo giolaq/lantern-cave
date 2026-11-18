@@ -1,4 +1,4 @@
-<!doctype html>
+<!DOCTYPE html>
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
@@ -17,8 +17,21 @@
         <div class="region" id="region">&nbsp;</div>
         <div class="sub" id="day">&nbsp;</div>
         <div class="where-row">
-          <button class="deeds" id="deeds" type="button" aria-label="Today's deeds" aria-expanded="false"></button>
-          <button class="help-btn" id="help-btn" type="button" aria-label="How to play">?</button>
+          <button
+            class="deeds"
+            id="deeds"
+            type="button"
+            aria-label="Today's deeds"
+            aria-expanded="false"
+          ></button>
+          <button
+            class="help-btn"
+            id="help-btn"
+            type="button"
+            aria-label="How to play"
+          >
+            ?
+          </button>
         </div>
       </div>
       <div class="light" aria-live="polite">
@@ -27,7 +40,9 @@
           <span class="light-num" id="light-num">–</span>
           <span class="light-label">light</span>
         </div>
-        <div class="light-bar"><div class="light-fill" id="light-fill"></div></div>
+        <div class="light-bar">
+          <div class="light-fill" id="light-fill"></div>
+        </div>
       </div>
     </header>
 
@@ -40,10 +55,18 @@
         <div class="sign-phrase" id="sign-phrase"></div>
         <div class="sign-by" id="sign-by"></div>
       </div>
-      <button class="btn btn-kindle" id="kindle-btn" type="button">Kindle</button>
+      <button class="btn btn-kindle" id="kindle-btn" type="button">
+        Kindle
+      </button>
     </div>
 
-    <div class="sheet" id="sign-sheet" hidden role="dialog" aria-label="Leave a sign">
+    <div
+      class="sheet"
+      id="sign-sheet"
+      hidden
+      role="dialog"
+      aria-label="Leave a sign"
+    >
       <div class="sheet-title">Leave a sign here for other explorers</div>
       <div class="phrases" id="phrases"></div>
       <button class="btn" id="sign-cancel" type="button">Not now</button>
@@ -51,13 +74,31 @@
 
     <footer class="hud hud-bottom">
       <div class="tip" id="tip"></div>
-      <button class="btn btn-icon" id="sound-btn" type="button" aria-label="Turn sound off">
+      <button
+        class="btn btn-icon"
+        id="sound-btn"
+        type="button"
+        aria-label="Turn sound off"
+      >
         <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
           <path d="M4 9v6h4l5 4V5L8 9z" fill="currentColor" />
-          <path class="waves" d="M16 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" />
+          <path
+            class="waves"
+            d="M16 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.8"
+            stroke-linecap="round"
+          />
         </svg>
       </button>
-      <button class="btn btn-icon" id="sign-btn" type="button" aria-label="Leave a sign" hidden>
+      <button
+        class="btn btn-icon"
+        id="sign-btn"
+        type="button"
+        aria-label="Leave a sign"
+        hidden
+      >
         <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
           <path d="M11 3h2v3h6l2 3-2 3h-6v9h-2v-9H5V6h6z" fill="currentColor" />
         </svg>
@@ -66,63 +107,159 @@
     </footer>
 
     <div class="veil" id="help" hidden>
-      <section class="card help-card" role="dialog" aria-modal="true" aria-labelledby="help-title">
+      <section
+        class="card help-card"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="help-title"
+      >
         <div class="card-kicker" id="help-kicker">A cave we map together</div>
         <h1 class="card-title" id="help-title">How to play</h1>
         <ul class="rules">
           <li>
-            <svg viewBox="0 0 32 32" aria-hidden="true"><path d="M16 6 28 13 16 20 4 13z" fill="#3a3226" stroke="#f2b04a" stroke-width="1.5"/><circle cx="16" cy="13" r="2.4" fill="#f2b04a"/></svg>
-            <div><b>Tap a tile to walk.</b> <span class="touch-only">Drag to look around, pinch to zoom.</span><span class="mouse-only">Arrow keys work too. Hover to see the cost.</span></div>
+            <svg viewBox="0 0 32 32" aria-hidden="true">
+              <path
+                d="M16 6 28 13 16 20 4 13z"
+                fill="#3a3226"
+                stroke="#f2b04a"
+                stroke-width="1.5"
+              />
+              <circle cx="16" cy="13" r="2.4" fill="#f2b04a" />
+            </svg>
+            <div>
+              <b>Tap a tile to walk.</b>
+              <span class="touch-only">Drag to look around, pinch to zoom.</span
+              ><span class="mouse-only"
+                >Arrow keys work too. Hover to see the cost.</span
+              >
+            </div>
           </li>
           <li>
-            <svg viewBox="0 0 32 32" aria-hidden="true"><path d="M16 4c4 6 7 9 7 14a7 7 0 0 1-14 0c0-5 3-8 7-14z" fill="#ffb347"/><path d="M16 13c2 3 3 4.5 3 6.5a3 3 0 0 1-6 0c0-2 1-3.5 3-6.5z" fill="#fff1c4"/></svg>
-            <div><b>Light only burns in the dark.</b> Each new tile costs 1 light. Trails anyone has lit are free.</div>
+            <svg viewBox="0 0 32 32" aria-hidden="true">
+              <path
+                d="M16 4c4 6 7 9 7 14a7 7 0 0 1-14 0c0-5 3-8 7-14z"
+                fill="#ffb347"
+              />
+              <path
+                d="M16 13c2 3 3 4.5 3 6.5a3 3 0 0 1-6 0c0-2 1-3.5 3-6.5z"
+                fill="#fff1c4"
+              />
+            </svg>
+            <div>
+              <b>Light only burns in the dark.</b> Each new tile costs 1 light.
+              Trails anyone has lit are free.
+            </div>
           </li>
           <li>
-            <svg viewBox="0 0 32 32" aria-hidden="true"><path d="M16 4 23 16 16 28 9 16z" fill="#b58be0"/><path d="M16 4 23 16 16 28z" fill="#d9c4f2"/></svg>
-            <div><b>Find today’s relic.</b> Your lantern’s flame leans toward it.</div>
+            <svg viewBox="0 0 32 32" aria-hidden="true">
+              <path d="M16 4 23 16 16 28 9 16z" fill="#b58be0" />
+              <path d="M16 4 23 16 16 28z" fill="#d9c4f2" />
+            </svg>
+            <div>
+              <b>Find today’s relic.</b> Your lantern’s flame leans toward it.
+            </div>
           </li>
           <li>
-            <svg viewBox="0 0 32 32" aria-hidden="true"><rect x="10" y="10" width="12" height="16" rx="3" fill="#c47f2a"/><rect x="10" y="10" width="7" height="16" rx="3" fill="#f2b04a"/><rect x="13" y="5" width="6" height="6" fill="#8a5a26"/></svg>
-            <div><b>Oil flasks</b> give +5 light. Complete <b>3 daily deeds</b> for bonus score.</div>
+            <svg viewBox="0 0 32 32" aria-hidden="true">
+              <rect
+                x="10"
+                y="10"
+                width="12"
+                height="16"
+                rx="3"
+                fill="#c47f2a"
+              />
+              <rect x="10" y="10" width="7" height="16" rx="3" fill="#f2b04a" />
+              <rect x="13" y="5" width="6" height="6" fill="#8a5a26" />
+            </svg>
+            <div>
+              <b>Oil flasks</b> give +5 light. Complete <b>3 daily deeds</b> for
+              bonus score.
+            </div>
           </li>
           <li>
-            <svg viewBox="0 0 32 32" aria-hidden="true"><rect x="15" y="12" width="2.5" height="16" fill="#8a6a3a"/><path d="M6 8h17l4 4-4 4H6z" fill="#b08655"/></svg>
-            <div><b>Leave a sign</b> for others. <b>Kindle</b> theirs to thank them: +1 light for you, score for them.</div>
+            <svg viewBox="0 0 32 32" aria-hidden="true">
+              <rect x="15" y="12" width="2.5" height="16" fill="#8a6a3a" />
+              <path d="M6 8h17l4 4-4 4H6z" fill="#b08655" />
+            </svg>
+            <div>
+              <b>Leave a sign</b> for others. <b>Kindle</b> theirs to thank
+              them: +1 light for you, score for them.
+            </div>
           </li>
           <li>
-            <svg viewBox="0 0 32 32" aria-hidden="true"><circle cx="11" cy="16" r="5" fill="#f2b04a"/><circle cx="22" cy="12" r="4" fill="#96c8ff" opacity=".85"/><circle cx="21" cy="23" r="3.5" fill="#96c8ff" opacity=".6"/></svg>
-            <div><b>Everyone shares one cave.</b> A new region opens each day; come back tomorrow to go deeper.</div>
+            <svg viewBox="0 0 32 32" aria-hidden="true">
+              <circle cx="11" cy="16" r="5" fill="#f2b04a" />
+              <circle cx="22" cy="12" r="4" fill="#96c8ff" opacity=".85" />
+              <circle cx="21" cy="23" r="3.5" fill="#96c8ff" opacity=".6" />
+            </svg>
+            <div>
+              <b>Everyone shares one cave.</b> A new region opens each day; come
+              back tomorrow to go deeper.
+            </div>
           </li>
         </ul>
-        <button class="btn btn-primary" id="help-close" type="button">Light the lantern</button>
+        <button class="btn btn-primary" id="help-close" type="button">
+          Light the lantern
+        </button>
       </section>
     </div>
 
     <div class="veil" id="veil" hidden>
-      <section class="card" id="card" role="dialog" aria-modal="true" aria-labelledby="card-title">
+      <section
+        class="card"
+        id="card"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="card-title"
+      >
         <div class="card-kicker" id="card-kicker"></div>
         <h1 class="card-title" id="card-title"></h1>
         <div class="stats">
-          <div class="stat"><div class="stat-num" id="st-tiles">0</div><div class="stat-label">tiles you lit today</div></div>
-          <div class="stat"><div class="stat-num" id="st-streak">0</div><div class="stat-label">day streak</div></div>
-          <div class="stat"><div class="stat-num" id="st-rank">–</div><div class="stat-label" id="st-rank-label">rank this week</div></div>
+          <div class="stat">
+            <div class="stat-num" id="st-tiles">0</div>
+            <div class="stat-label">tiles you lit today</div>
+          </div>
+          <div class="stat">
+            <div class="stat-num" id="st-streak">0</div>
+            <div class="stat-label">day streak</div>
+          </div>
+          <div class="stat">
+            <div class="stat-num" id="st-rank">–</div>
+            <div class="stat-label" id="st-rank-label">rank this week</div>
+          </div>
         </div>
         <ul class="card-deeds" id="card-deeds"></ul>
         <div class="mapped">
-          <div class="mapped-row"><span>Cave mapped together</span><span id="mapped-pct">0%</span></div>
-          <div class="mapped-bar"><div class="mapped-fill" id="mapped-fill"></div></div>
+          <div class="mapped-row">
+            <span>Cave mapped together</span><span id="mapped-pct">0%</span>
+          </div>
+          <div class="mapped-bar">
+            <div class="mapped-fill" id="mapped-fill"></div>
+          </div>
           <div class="mapped-sub" id="mapped-sub"></div>
         </div>
         <ol class="leaders" id="leaders"></ol>
         <div class="title-row">
-          <div class="mapped-row"><span id="title-name"></span><span id="title-next"></span></div>
-          <div class="mapped-bar"><div class="mapped-fill title-fill" id="title-fill"></div></div>
+          <div class="mapped-row">
+            <span id="title-name"></span><span id="title-next"></span>
+          </div>
+          <div class="mapped-bar">
+            <div class="mapped-fill title-fill" id="title-fill"></div>
+          </div>
         </div>
         <p class="tomorrow" id="tomorrow"></p>
-        <div class="share-preview" id="share-preview" aria-label="Your result comment"></div>
-        <button class="btn btn-primary" id="share-btn" type="button">Post my result in the comments</button>
-        <button class="btn btn-wide" id="card-close" type="button">Back to the map</button>
+        <div
+          class="share-preview"
+          id="share-preview"
+          aria-label="Your result comment"
+        ></div>
+        <button class="btn btn-primary" id="share-btn" type="button">
+          Post my result in the comments
+        </button>
+        <button class="btn btn-wide" id="card-close" type="button">
+          Back to the map
+        </button>
       </section>
     </div>
 
