@@ -29,6 +29,8 @@ jobs:
       - run: npm run test:unit
       - name: Rehearse the saved demo through daily and Monday rollovers
         run: node --experimental-test-module-mocks tools/check-demo-path.mjs
+      - name: Check concurrent and interrupted post creation
+        run: node --experimental-test-module-mocks tools/check-post-claims.mjs
       - run: npm run build
       - name: Check motion and keyboard overlays in Chrome
         run: node tools/check-game-browser.mjs
