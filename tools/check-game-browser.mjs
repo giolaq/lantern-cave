@@ -47,17 +47,33 @@ try {
       document.body.dataset.motionCheck = [reduced, still].join(',');
 
       const get = id => document.getElementById(id);
+      const deeds = get('deeds');
+      const list = get('deed-list');
+      const disclosureMatches = open =>
+        deeds.getAttribute('aria-controls') === list.id &&
+        deeds.getAttribute('aria-expanded') === String(open) && (list.getClientRects().length > 0) === open;
+      const collapsedInitially = disclosureMatches(false);
+      deeds.click();
+      const opened = disclosureMatches(true);
+      deeds.click();
+      const toggledClosed = disclosureMatches(false);
+      deeds.click();
       const sign = get('sign-sheet');
       get('sign-btn').focus();
       get('sign-btn').click();
+      const closedForSign = disclosureMatches(false);
       const phraseFocused = get('phrases').contains(document.activeElement);
       get('sound-btn').focus();
       const mapInert = sign.contains(document.activeElement);
       get('sign-cancel').click();
       const signRestored = document.activeElement === get('sign-btn');
 
+      deeds.click();
       get('help-btn').focus();
       get('help-btn').click();
+      document.body.dataset.deedsCheck = [
+        collapsedInitially, opened, toggledClosed, closedForSign, disclosureMatches(false)
+      ].every(Boolean);
       const arrowsAvailable = get('help-close').dispatchEvent(
         new KeyboardEvent('keydown', {key:'ArrowDown', bubbles:true, cancelable:true})
       );
@@ -101,6 +117,10 @@ try {
     assert.ok(
       stdout.includes('data-overlay-check="true"'),
       'dialog focus and arrow keys'
+    );
+    assert.ok(
+      stdout.includes('data-deeds-check="true"'),
+      'deeds visibility and expanded state'
     );
     const recapDOM = await readDOM('/recap-check.html?week=0', reduced);
     assert.ok(

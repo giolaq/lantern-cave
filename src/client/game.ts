@@ -342,10 +342,14 @@ const refreshHud = (bump = false): void => {
   }
 };
 
-deedsEl.addEventListener('click', () => {
-  deedListEl.hidden = !deedListEl.hidden;
-  deedsEl.setAttribute('aria-expanded', String(!deedListEl.hidden));
-});
+const setDeedsExpanded = (expanded: boolean): void => {
+  deedListEl.hidden = !expanded;
+  deedsEl.setAttribute('aria-expanded', String(expanded));
+};
+
+deedsEl.addEventListener('click', () =>
+  setDeedsExpanded(Boolean(deedListEl.hidden))
+);
 
 // ---- Pathfinding ------------------------------------------------------------
 
@@ -459,7 +463,7 @@ const walkTo = async (target: number): Promise<void> => {
 
   busy = true;
   hover = null;
-  deedListEl.hidden = true;
+  setDeedsExpanded(false);
   refreshHud();
   walk = { path, from: pos, startedAt: performance.now() };
   sfx.walk(
@@ -561,6 +565,7 @@ signSheetEl.addEventListener('close', () => {
 });
 
 signBtn.addEventListener('click', () => {
+  setDeedsExpanded(false);
   signSheetEl.showModal();
   refreshHud();
 });
@@ -766,6 +771,7 @@ const showResult = async (): Promise<void> => {
     el('result-stats').hidden = false;
     el('result-extra').hidden = false;
     resultOpening = resultOpeningFor(r, session);
+    setDeedsExpanded(false);
     veilEl.showModal();
     updateOpening();
     el('card').scrollTop = 0;
@@ -922,7 +928,7 @@ const release = (event: PointerEvent): void => {
   pointers.delete(event.pointerId);
   if (pointers.size < 2) pinchFrom = 0;
   if (!wasTap || event.type === 'pointercancel') return;
-  deedListEl.hidden = true;
+  setDeedsExpanded(false);
   const target = tileAt(event.clientX, event.clientY);
   if (target === null) return;
   if (kind.get(target) === FLOOR) void walkTo(target);
@@ -1023,7 +1029,7 @@ regionEl.addEventListener('click', () => {
 // ---- How to play ------------------------------------------------------------
 
 const showHelp = (): void => {
-  deedListEl.hidden = true;
+  setDeedsExpanded(false);
   helpEl.showModal();
   helpClose.focus();
 };

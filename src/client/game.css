@@ -527,6 +527,7 @@ body {
   animation: rise 0.2s ease-out;
 }
 
+.deeds[hidden],
 .deed-list[hidden] {
   display: none;
 }
