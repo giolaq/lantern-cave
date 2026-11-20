@@ -164,14 +164,27 @@ const render = (r: RecapResponse): void => {
     r.regions.length
   }`;
 
-  el('relics').replaceChildren(
+  el('regions').replaceChildren(
     ...r.regions.map((g) => {
       const dot = span('', 'dot');
       dot.style.background = g.accent;
-      const who = g.relicBy
-        ? [avatarBadge(g.relicByAvatar), span(`u/${g.relicBy}`, '')]
-        : [span(r.final ? 'never found' : 'still hidden', 'dim')];
-      return row(dot, span(g.name, 'grow'), ...who);
+      const detail = document.createElement('div');
+      detail.className = 'region-detail';
+      const relic = span('', 'region-relic');
+      if (g.relicBy) relic.append(avatarBadge(g.relicByAvatar));
+      relic.append(
+        g.relicBy
+          ? `Relic found by u/${g.relicBy}`
+          : r.final
+          ? 'Relic never found'
+          : 'Relic still hidden'
+      );
+      detail.append(span(g.name, 'region-name'), relic);
+      return row(
+        dot,
+        detail,
+        span(`${g.mapped} of ${g.total} tiles mapped`, 'region-progress')
+      );
     })
   );
 

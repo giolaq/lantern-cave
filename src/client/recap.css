@@ -164,6 +164,31 @@ h2 {
   white-space: nowrap;
 }
 
+.region-detail {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.region-relic {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--ink-dim);
+  font-size: 12px;
+}
+
+.region-relic .avatar {
+  width: 18px;
+  height: 18px;
+}
+
+.region-progress {
+  flex: 0 0 6.8em;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
 .list .dim {
   color: var(--ink-dim);
 }

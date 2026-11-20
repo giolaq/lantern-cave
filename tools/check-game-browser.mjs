@@ -7,6 +7,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createInterface } from 'node:readline';
 import { promisify } from 'node:util';
+import { isAdjacent } from '../src/shared/cave.ts';
 
 const run = promisify(execFile);
 const chrome = process.env.CHROME_BIN ?? 'google-chrome';
@@ -127,7 +128,29 @@ try {
       recapDOM.includes('data-recap-check="true"'),
       'weekly recap replay and rest state'
     );
+    assert.ok(
+      recapDOM.includes('data-region-check="final"'),
+      'finished expedition rows'
+    );
   }
+  const emptyRecap = await readDOM('/recap-check.html', true);
+  assert.ok(
+    emptyRecap.includes('data-region-check="empty"'),
+    'open regions with zero mapped tiles'
+  );
+  const explorer = await (await fetch(url + '/api/session?user=mapper')).json();
+  const tile = explorer.tiles.floor.find((i) => isAdjacent(explorer.pos, i));
+  assert.notEqual(tile, undefined);
+  const step = await fetch(url + '/api/step?user=mapper', {
+    method: 'POST',
+    body: JSON.stringify({ path: [tile] }),
+  });
+  assert.equal(step.status, 200);
+  const partialRecap = await readDOM('/recap-check.html', true);
+  assert.ok(
+    partialRecap.includes('data-region-check="partial"'),
+    'open regions after a real step'
+  );
   await checkGuestSign(url, readDOM);
   console.log(
     'Idle canvas, keyboard overlays and recap playback verified with both motion preferences.'
