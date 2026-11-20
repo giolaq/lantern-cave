@@ -177,6 +177,48 @@ test('light only burns in the dark', async () => {
   assert.equal(other.light, QUIET_LIGHT + boFlasks * FLASK_LIGHT);
 });
 
+test('a sign and a free walk leave the first dark lesson available on reload', async () => {
+  const store = createMemoryStore();
+  const initial = await getSession(store, ada, MONDAY);
+  const both = { dark: true, trail: true };
+  assert.deepEqual(initial.walkLessons, both);
+  await placeSign(store, ada, 0, MONDAY);
+  assert.deepEqual((await getSession(store, ada, MONDAY)).walkLessons, both);
+  await takeSteps(store, ada, [-1], MONDAY);
+  assert.deepEqual((await getSession(store, ada, MONDAY)).walkLessons, both);
+
+  const cave = await caveOf(store, initial.week);
+  const relic = cave.relics[0];
+  assert.ok(relic !== undefined);
+  const [one, two] = route(cave.floor, initial.pos, relic, 0);
+  assert.ok(one !== undefined && two !== undefined);
+  await takeSteps(store, bo, [one], MONDAY);
+  assert.deepEqual((await getSession(store, bo, MONDAY)).walkLessons, {
+    dark: false,
+    trail: true,
+  });
+  await takeSteps(store, ada, [one], MONDAY);
+  const resumed = await getSession(store, ada, MONDAY);
+  assert.equal(resumed.firstVisit, false);
+  assert.deepEqual(resumed.walkLessons, { dark: true, trail: false });
+  await takeSteps(store, ada, [two], MONDAY);
+  assert.deepEqual((await getSession(store, ada, MONDAY + DAY)).walkLessons, {
+    dark: false,
+    trail: false,
+  });
+});
+
+test('accounts with historical lit tiles and anonymous readers skip the opening lessons', async () => {
+  const store = createMemoryStore();
+  await store.hSet('life:t2_ada', { tiles: '14' });
+  for (const player of [ada, { id: null, name: 'guest' }]) {
+    assert.deepEqual((await getSession(store, player, MONDAY)).walkLessons, {
+      dark: false,
+      trail: false,
+    });
+  }
+});
+
 test('illegal steps are refused', async () => {
   const store = createMemoryStore();
   const cave = await caveOf(store, caveDate(MONDAY).week);

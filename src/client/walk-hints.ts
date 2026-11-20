@@ -1,7 +1,9 @@
+import type { WalkLessons } from '../shared/api.ts';
+
 // Use confirmed steps: another explorer may have lit the planned route first.
-export const createWalkHints = () => {
-  let explainedDark = false;
-  let explainedTrail = false;
+export const createWalkHints = (lessons: WalkLessons) => {
+  let explainedDark = !lessons.dark;
+  let explainedTrail = !lessons.trail;
   return (
     steps: number,
     tilesLit: number,
