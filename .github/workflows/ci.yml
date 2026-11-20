@@ -28,5 +28,5 @@ jobs:
       - run: npm run test:types
       - run: npm run test:unit
       - run: npm run build
-      - name: Check reduced motion in Chrome
-        run: node tools/check-map-motion.mjs
+      - name: Check motion and keyboard overlays in Chrome
+        run: node tools/check-game-browser.mjs

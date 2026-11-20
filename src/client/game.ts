@@ -55,14 +55,14 @@ const retryBtn = el<HTMLButtonElement>('retry-btn');
 const toastEl = el('toast');
 const endBtn = el<HTMLButtonElement>('end-btn');
 const signBtn = el<HTMLButtonElement>('sign-btn');
-const veilEl = el('veil');
+const veilEl = el<HTMLDialogElement>('veil');
 const deedsEl = el<HTMLButtonElement>('deeds');
 const deedListEl = el('deed-list');
 const signCardEl = el('sign-card');
 const kindleBtn = el<HTMLButtonElement>('kindle-btn');
-const signSheetEl = el('sign-sheet');
+const signSheetEl = el<HTMLDialogElement>('sign-sheet');
 const shareBtn = el<HTMLButtonElement>('share-btn');
-const helpEl = el('help');
+const helpEl = el<HTMLDialogElement>('help');
 const helpClose = el<HTMLButtonElement>('help-close');
 
 // ---- State ------------------------------------------------------------------
@@ -331,7 +331,7 @@ const refreshHud = (bump = false): void => {
 
   const near = busy ? null : signNear();
   signBtn.hidden = !session.loggedIn || !canSign || signs.has(pos) || busy;
-  signCardEl.hidden = near === null || !signSheetEl.hidden;
+  signCardEl.hidden = near === null || signSheetEl.open;
   if (near) {
     el('sign-phrase').textContent = `“${SIGN_PHRASES[near.phrase] ?? '…'}”`;
     const warmth = near.kindles === 1 ? '1 kindle' : `${near.kindles} kindles`;
@@ -553,7 +553,7 @@ el('phrases').replaceChildren(
 );
 
 const leaveSign = async (phrase: number): Promise<void> => {
-  signSheetEl.hidden = true;
+  signSheetEl.close();
   try {
     const out = await call<SignResponse>('/api/sign', { phrase });
     signs.set(out.sign.idx, out.sign);
@@ -568,16 +568,22 @@ const leaveSign = async (phrase: number): Promise<void> => {
   } catch (error) {
     toast(error instanceof Error ? error.message : 'The sign would not stand.');
   }
+  const returnToMap = document.activeElement === signBtn;
   refreshHud();
+  if (returnToMap && signBtn.hidden) endBtn.focus();
 };
 
+signSheetEl.addEventListener('close', () => {
+  refreshHud();
+  (signBtn.hidden ? endBtn : signBtn).focus();
+});
+
 signBtn.addEventListener('click', () => {
-  signSheetEl.hidden = false;
+  signSheetEl.showModal();
   refreshHud();
 });
 el('sign-cancel').addEventListener('click', () => {
-  signSheetEl.hidden = true;
-  refreshHud();
+  signSheetEl.close();
 });
 
 kindleBtn.addEventListener('click', async () => {
@@ -732,7 +738,7 @@ const showResult = async (): Promise<void> => {
       light > 0 ? `Keep exploring (${light} light left)` : 'Back to the map'
     );
     el<HTMLDetailsElement>('result-details').open = false;
-    veilEl.hidden = false;
+    veilEl.showModal();
     el('card').scrollTop = 0;
     el('card-close').focus({ preventScroll: true });
   } catch (error) {
@@ -759,10 +765,8 @@ shareBtn.addEventListener('click', async () => {
 });
 
 endBtn.addEventListener('click', () => void showResult());
-el('card-close').addEventListener('click', () => {
-  veilEl.hidden = true;
-  endBtn.focus();
-});
+el('card-close').addEventListener('click', () => veilEl.close());
+veilEl.addEventListener('close', () => endBtn.focus());
 
 // ---- Input ------------------------------------------------------------------
 
@@ -906,7 +910,7 @@ const refill = async (): Promise<void> => {
     light = out.light;
     maxLight = out.maxLight;
     burnedToday = true;
-    veilEl.hidden = true;
+    veilEl.close();
     burst(pos, GOLD, 30, 1.2);
     sfx.flask();
     toast('Lantern refilled. Moderator test mode.', 2400);
@@ -980,27 +984,25 @@ regionEl.addEventListener('click', () => {
 
 const showHelp = (): void => {
   deedListEl.hidden = true;
-  helpEl.hidden = false;
+  helpEl.showModal();
   helpClose.focus();
 };
 
 const hideHelp = (): void => {
-  helpEl.hidden = true;
-  el('help-btn').focus();
+  helpEl.close();
 };
 
+helpEl.addEventListener('close', () => el('help-btn').focus());
 el('help-btn').addEventListener('click', showHelp);
 helpClose.addEventListener('click', hideHelp);
 helpEl.addEventListener('click', (event) => {
   if (event.target === helpEl) hideHelp();
 });
 window.addEventListener('keydown', (event) => {
-  if (!helpEl.hidden && (event.key === 'Escape' || event.key === 'Enter')) {
-    event.preventDefault();
-    hideHelp();
-  } else if (
-    helpEl.hidden &&
-    veilEl.hidden &&
+  if (
+    !helpEl.open &&
+    !signSheetEl.open &&
+    !veilEl.open &&
     (event.key === '?' || event.key === 'h')
   ) {
     showHelp();
@@ -1020,9 +1022,10 @@ window.addEventListener('keydown', (event) => {
   };
   const move = moves[event.key];
   if (!move) return;
+  if (veilEl.open || signSheetEl.open || helpEl.open) return;
   event.preventDefault();
   unlockSound();
-  if (busy || !veilEl.hidden || !signSheetEl.hidden || !helpEl.hidden) return;
+  if (busy) return;
   const x = idxX(pos) + move[0];
   const y = idxY(pos) + move[1];
   if (x < 0 || y < 0 || x >= CAVE_W || y >= CAVE_H) return;
@@ -1243,7 +1246,7 @@ const firstStepTile = (): number | null => {
     busy
   )
     return null;
-  if (!helpEl.hidden || !veilEl.hidden || light <= 0) return null;
+  if (helpEl.open || veilEl.open || light <= 0) return null;
   const angle = hint.dir === null ? Math.PI / 2 : (hint.dir * Math.PI) / 4;
   const dist = new Map<number, number>([[pos, 0]]);
   const queue = [pos];

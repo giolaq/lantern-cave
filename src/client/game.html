@@ -60,17 +60,11 @@
       </button>
     </div>
 
-    <div
-      class="sheet"
-      id="sign-sheet"
-      hidden
-      role="dialog"
-      aria-label="Leave a sign"
-    >
+    <dialog class="sheet" id="sign-sheet" aria-label="Leave a sign">
       <div class="sheet-title">Leave a sign here for other explorers</div>
       <div class="phrases" id="phrases"></div>
       <button class="btn" id="sign-cancel" type="button">Not now</button>
-    </div>
+    </dialog>
 
     <footer class="hud hud-bottom">
       <div class="tip" id="tip" aria-live="polite"></div>
@@ -107,13 +101,8 @@
       <button class="btn" id="end-btn" type="button" hidden>End descent</button>
     </footer>
 
-    <div class="veil" id="help" hidden>
-      <section
-        class="card help-card"
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="help-title"
-      >
+    <dialog class="veil" id="help" aria-labelledby="help-title">
+      <section class="card help-card">
         <div class="card-kicker" id="help-kicker">A cave we map together</div>
         <h1 class="card-title" id="help-title">How to play</h1>
         <ul class="rules">
@@ -204,16 +193,10 @@
           Back to the cave
         </button>
       </section>
-    </div>
+    </dialog>
 
-    <div class="veil" id="veil" hidden>
-      <section
-        class="card"
-        id="card"
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="card-title"
-      >
+    <dialog class="veil" id="veil" aria-labelledby="card-title">
+      <section class="card" id="card">
         <div class="card-kicker" id="card-kicker"></div>
         <h1 class="card-title" id="card-title"></h1>
         <p class="tiles-lit">
@@ -266,7 +249,7 @@
           </div>
         </details>
       </section>
-    </div>
+    </dialog>
 
     <script type="module" src="game.ts"></script>
   </body>
