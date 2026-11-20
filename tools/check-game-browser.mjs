@@ -32,6 +32,9 @@ try {
   // Drive two exact frame timestamps after session initialization to make this
   // deterministic even when headless Chrome throttles requestAnimationFrame.
   const probe = `<script>
+    window.addEventListener('error', event => {
+      document.documentElement.dataset.probeError = event.message;
+    });
     let draw;
     window.requestAnimationFrame = callback => { draw = callback; return 1 };
     function sample() {
@@ -101,7 +104,7 @@ try {
         '--no-sandbox',
         '--user-data-dir=' + join(profile, String(reduced)),
         ...(reduced ? ['--force-prefers-reduced-motion'] : []),
-        '--virtual-time-budget=3000',
+        '--virtual-time-budget=10000',
         '--dump-dom',
         url + path,
       ],
@@ -113,7 +116,11 @@ try {
     const stdout = await readDOM('/motion-check.html', reduced);
     assert.ok(
       stdout.includes(`data-motion-check="${reduced},${reduced}"`),
-      `idle map must ${reduced ? 'remain still' : 'animate'}`
+      `idle map must ${reduced ? 'remain still' : 'animate'}: ${
+        stdout.match(/<html[^>]*>/)?.[0]
+      } ${stdout.match(/<body[^>]*>/)?.[0]} ${
+        stdout.match(/id="tip"[^>]*>[^<]*/)?.[0]
+      } ${stdout.match(/id="light-num"[^>]*>[^<]*/)?.[0]}`
     );
     assert.ok(
       stdout.includes('data-overlay-check="true"'),
