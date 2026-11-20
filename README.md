@@ -106,18 +106,34 @@ Installing the app creates the first post. Moderators can also use the subreddit
 
 The lifetime hash `life:{userId}` tracks lit tiles and whether the explorer has followed a free trail. Those two facts keep unfinished walking hints available after reopening the cave.
 
-| Key                      | Type       | Holds                                            |
-| ------------------------ | ---------- | ------------------------------------------------ |
-| `seeds`                  | hash       | week number → secret cave seed                   |
-| `w:{week}:trod`          | hash       | tile index → first explorer to walk it           |
-| `w:{week}:d:{day}:fresh` | hash       | tiles first walked that day                      |
-| `w:{week}:relics`        | hash       | region → first finder                            |
-| `w:{week}:leaders`       | sorted set | user id → weekly score                           |
-| `d:{day}:explorers`      | sorted set | who played that day                              |
-| `d:{day}:p:{userId}`     | hash       | a player's position, light and finds for the day |
-| `streak:{userId}`        | hash       | last day played, current and best streak         |
-| `names`                  | hash       | user id → username                               |
-| `posts`                  | hash       | day → post id                                    |
+| Key                      | Type       | Holds                                                             |
+| ------------------------ | ---------- | ----------------------------------------------------------------- |
+| `seeds`                  | hash       | week number → secret cave seed                                    |
+| `w:{week}:trod`          | hash       | tile index → first explorer to walk it                            |
+| `w:{week}:d:{day}:fresh` | hash       | tiles first walked that day                                       |
+| `w:{week}:relics`        | hash       | region → first finder                                             |
+| `w:{week}:leaders`       | sorted set | user id → weekly score                                            |
+| `d:{day}:explorers`      | sorted set | who played that day                                               |
+| `d:{day}:p:{userId}`     | hash       | a player's position, light and finds for the day                  |
+| `streak:{userId}`        | hash       | last day played, current and best streak                          |
+| `names`                  | hash       | user id → username                                                |
+| `posts`                  | hash       | UTC day number → confirmed daily post ID                          |
+| `recaps`                 | hash       | week → final recap ID, or week:day → active map ID                |
+| `post-claims`            | hash       | posts:day or recaps:field → timestamp and unique submission token |
+
+### Recovering an interrupted post
+
+Install, scheduler and moderator requests share the same claim per post. Redis grants the right to call Reddit with `HSETNX post-claims <registry>:<field> <token>`. Each submission includes the token in its `lanternPostClaim` post data. A confirmed ID is recorded once with a second `HSETNX` in `posts` or `recaps`. Completed claims remain reserved. A failure before a claim is recorded permits an ordinary retry.
+
+If a moderator sees “awaiting confirmation”, retry the same action after 30 seconds. The app checks up to 25 recent posts in this subreddit for the expected title, app author and exact token. A single matching post restores the canonical ID. A quiet feed, a timeout or an SDK rejection cannot prove non-delivery. The SDK may have submitted successfully before its final post lookup failed. A retry never submits another post on elapsed time alone.
+
+For a claim that stays unresolved, the installation owner can use the following procedure in a privileged Devvit maintenance context. Use platform support if scoped Redis access is unavailable.
+
+1. Identify the installation, registry, field and original token from the logs and Redis. For daily posts the field is the UTC day number. For active map posts it is `week:dayNum`, and for final recaps it is the closed week. Stop creation attempts for that key and ensure the original request has finished before repairing it.
+2. Inspect the app’s posts and delivery evidence for that installation. If the post exists outside the bounded search, verify its ID, subreddit, app author, title and exact `lanternPostClaim`. If several posts match, resolve which discussion should be canonical before writing anything. Preserve both the posts and claim while the outcome is uncertain.
+3. For a manual registry update, use `redis.watch('post-claims', registry)`, then re-read the claim and canonical field. Discard the transaction if the token differs or a canonical ID already exists. For a verified delivered post, queue `hSetNX(registry, field, verifiedPostId)` after `multi()` and commit with `exec()`. Keep the claim. Inspect the transaction result and re-read the ID; re-evaluate any conflict.
+4. Only when non-delivery is independently established (for example, the worker was confirmed stopped before dispatch), apply those same ownership and absence checks, then queue `hDel('post-claims', [registry + ':' + field])` in the watched transaction. Confirm exactly one deletion. A new request for that key can now submit. A missing post in a search alone is insufficient. Other UTC days and other recap keys remain available independently.
+5. Older versions stored an untagged `pending` in the canonical field. Reuse existing confirmed IDs. For legacy `pending`, verify the installation, post identity and delivery history independently. With both hashes watched, confirm that the canonical field still equals `pending` and the new claim field is absent. Replace only that legacy field with a verified ID, or remove just that field after confirmed non-delivery. If the original outcome cannot be established, retain the marker. When upgrading after a known failure on an older build, inspect the subreddit before retrying that same key. The old code could erase a claim even after Reddit accepted the post, leaving no marker to reconcile.
 
 ### Daily journey analytics
 
