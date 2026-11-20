@@ -22,7 +22,9 @@ const ctx = canvas.getContext('2d') as CanvasRenderingContext2D;
 const REGION_MS = 420;
 
 let recap: RecapResponse | null = null;
-let startedAt = 0;
+const motionPreference = window.matchMedia('(prefers-reduced-motion: reduce)');
+let startedAt: number | null = null;
+let frame: number | null = null;
 
 const hexToRgb = (hex: string): number[] => [
   parseInt(hex.slice(1, 3), 16),
@@ -79,9 +81,9 @@ const size = (): number => {
 
 let cell = 0;
 
-const draw = (now: number): void => {
+const draw = (elapsed: number | null): void => {
   if (!recap) return;
-  const t = now - startedAt;
+  const t = elapsed ?? Infinity;
   ctx.clearRect(0, 0, canvas.width, canvas.height);
 
   for (let r = 0; r < recap.open; r++) {
@@ -121,7 +123,7 @@ const draw = (now: number): void => {
     if (t < at) continue;
     const cx = (idxY(i) + 0.5) * cell;
     const cy = (idxX(i) + 0.5) * cell;
-    const s = cell * (1.4 + 0.25 * Math.sin(now / 300));
+    const s = cell * (1.4 + 0.25 * Math.sin((elapsed ?? 0) / 300));
     const glow = ctx.createRadialGradient(cx, cy, 0, cx, cy, s * 2.4);
     glow.addColorStop(0, 'rgba(255,220,150,0.55)');
     glow.addColorStop(1, 'rgba(255,220,150,0)');
@@ -136,8 +138,6 @@ const draw = (now: number): void => {
     ctx.closePath();
     ctx.fill();
   }
-
-  requestAnimationFrame(draw);
 };
 
 const render = (r: RecapResponse): void => {
@@ -211,13 +211,42 @@ const render = (r: RecapResponse): void => {
       } this week, one a day at 00:00 UTC.`;
 };
 
-const replay = (): void => {
-  startedAt = performance.now();
+const finish = (): void => {
+  if (frame !== null) cancelAnimationFrame(frame);
+  frame = null;
+  startedAt = null;
+  draw(null);
 };
+
+const tick = (now: number): void => {
+  frame = null;
+  if (!recap || startedAt === null) return;
+  const elapsed = Math.max(0, now - startedAt);
+  // The deepest region starts last. Allow its last tile to finish fading.
+  const duration = (recap.open - 1) * REGION_MS + REGION_MS * 1.4 + 260;
+  if (elapsed >= duration) {
+    finish();
+    return;
+  }
+  draw(elapsed);
+  frame = requestAnimationFrame(tick);
+};
+
+const replay = (): void => {
+  if (!recap) return;
+  startedAt = performance.now();
+  if (frame === null) frame = requestAnimationFrame(tick);
+};
+
+motionPreference.addEventListener('change', () => {
+  if (motionPreference.matches) finish();
+});
 
 el('replay').addEventListener('click', replay);
 window.addEventListener('resize', () => {
+  if (!recap) return;
   cell = size();
+  draw(startedAt === null ? null : performance.now() - startedAt);
 });
 
 const load = async (): Promise<void> => {
@@ -233,8 +262,8 @@ const load = async (): Promise<void> => {
     recap = body;
     render(body);
     cell = size();
-    replay();
-    requestAnimationFrame(draw);
+    if (motionPreference.matches) finish();
+    else replay();
   } catch {
     el('title').textContent =
       'The map would not unroll. Try again in a moment.';

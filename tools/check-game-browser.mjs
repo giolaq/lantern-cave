@@ -10,6 +10,7 @@ import { promisify } from 'node:util';
 const run = promisify(execFile);
 const chrome = process.env.CHROME_BIN ?? 'google-chrome';
 const fixture = 'dist/client/motion-check.html';
+const recapFixture = 'dist/client/recap-check.html';
 const profile = await mkdtemp(join(tmpdir(), 'lantern-motion-'));
 const preview = spawn(process.execPath, ['tools/preview.ts'], {
   env: { ...process.env, PORT: '0' },
@@ -67,7 +68,13 @@ try {
     window.addEventListener('load', sample);
   </script>`;
   await writeFile(fixture, page.replace('<head>', '<head>' + probe));
-  for (const reduced of [false, true]) {
+  const recapPage = await readFile('dist/client/recap.html', 'utf8');
+  const recapProbe = await readFile('tools/recap-browser-probe.js', 'utf8');
+  await writeFile(
+    recapFixture,
+    recapPage.replace('<head>', '<head><script>' + recapProbe + '</script>')
+  );
+  const readDOM = async (path, reduced) => {
     const { stdout } = await run(
       chrome,
       [
@@ -78,10 +85,14 @@ try {
         ...(reduced ? ['--force-prefers-reduced-motion'] : []),
         '--virtual-time-budget=3000',
         '--dump-dom',
-        url + '/motion-check.html',
+        url + path,
       ],
       { timeout: 20000 }
     );
+    return stdout;
+  };
+  for (const reduced of [false, true]) {
+    const stdout = await readDOM('/motion-check.html', reduced);
     assert.ok(
       stdout.includes(`data-motion-check="${reduced},${reduced}"`),
       `idle map must ${reduced ? 'remain still' : 'animate'}`
@@ -90,12 +101,18 @@ try {
       stdout.includes('data-overlay-check="true"'),
       'dialog focus and arrow keys'
     );
+    const recapDOM = await readDOM('/recap-check.html?week=0', reduced);
+    assert.ok(
+      recapDOM.includes('data-recap-check="true"'),
+      'weekly recap replay and rest state'
+    );
   }
   console.log(
-    'Idle canvas and keyboard overlays verified with both motion preferences.'
+    'Idle canvas, keyboard overlays and recap playback verified with both motion preferences.'
   );
 } finally {
   preview.kill();
   await rm(fixture, { force: true });
+  await rm(recapFixture, { force: true });
   await rm(profile, { recursive: true, force: true });
 }
