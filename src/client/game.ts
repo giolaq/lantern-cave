@@ -324,6 +324,8 @@ const refreshHud = (bump = false): void => {
   endBtn.textContent = spent ? 'See today’s result' : 'View progress';
   endBtn.classList.toggle('ready', spent);
   endBtn.hidden = !session.loggedIn;
+  endBtn.disabled = busy;
+  signBtn.disabled = busy;
   deedsEl.hidden = !session.loggedIn;
 
   const near = busy ? null : signNear();
@@ -512,16 +514,14 @@ const walkTo = async (target: number): Promise<void> => {
     }
     busy = false;
     refreshHud(gained);
-  } catch (error) {
-    toast(error instanceof Error ? error.message : 'That step did not land.');
+  } catch {
+    // The server may already have spent the light. Never resend this path.
+    walk = null;
+    await loadSession(true);
   } finally {
     walk = null;
     drawX = idxX(pos);
     drawY = idxY(pos);
-    if (busy) {
-      busy = false;
-      refreshHud();
-    }
   }
 };
 
@@ -950,7 +950,7 @@ canvas.addEventListener(
 // The server only honours it for moderators of the subreddit.
 
 const refill = async (): Promise<void> => {
-  if (!session?.loggedIn) return;
+  if (busy || !session?.loggedIn) return;
   try {
     const out = await call<RefillResponse>('/api/refill', {});
     light = out.light;
@@ -2779,6 +2779,24 @@ const draw = (frameTime: number): void => {
 const loadSession = sessionLoader(
   async () => {
     const s = await call<SessionResponse>('/api/session');
+    const wasRecovering = busy;
+    const spentLastLight = wasRecovering && light > 0 && s.light === 0;
+    if (
+      session?.week !== s.week ||
+      session?.dayIdx !== s.dayIdx ||
+      session?.username !== s.username
+    )
+      mine.clear();
+    kind.clear();
+    seenAt.clear();
+    shade.clear();
+    trod.clear();
+    fresh.clear();
+    flasks.clear();
+    relics.clear();
+    signs.clear();
+    burnedToday = !s.walkLessons.dark;
+    tipOverride = null;
     session = s;
     walkHint = createWalkHints(s.walkLessons);
     applyTheme(themeOverride ?? s.theme);
@@ -2799,17 +2817,26 @@ const loadSession = sessionLoader(
     hint = s.hint;
     drawX = camX = idxX(pos);
     drawY = camY = idxY(pos);
+    panX = panY = 0;
     renderDeeds();
+    busy = false;
     refreshHud();
-    if (s.done && light <= 0) void showResult();
+    if ((s.done && light <= 0) || spentLastLight) void showResult();
+    else if (wasRecovering) toast('Your saved position is restored.');
   },
   (state) => {
     if (state !== 'loading') retryBtn.hidden = state === 'ready';
     retryBtn.disabled = state === 'loading';
     if (state === 'failed') {
-      tipEl.textContent = 'Could not open the cave.';
+      tipOverride = busy
+        ? 'Could not restore the walk. Try again.'
+        : 'Could not open the cave.';
+      tipEl.textContent = tipOverride;
     } else if (state === 'loading') {
-      tipEl.textContent = 'Opening the cave…';
+      tipOverride = busy
+        ? 'Checking your saved position…'
+        : 'Opening the cave…';
+      tipEl.textContent = tipOverride;
     }
   }
 );

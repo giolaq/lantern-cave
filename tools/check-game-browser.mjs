@@ -1,5 +1,6 @@
 /** Check motion and keyboard overlays in the built game using headless Chrome. */
 import assert from 'node:assert/strict';
+import { checkLostWalk } from './check-lost-walk.mjs';
 import { checkGuestSign } from './check-guest-sign.mjs';
 import { execFile, spawn } from 'node:child_process';
 import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
@@ -129,6 +130,7 @@ try {
     );
   }
   await checkGuestSign(url, readDOM);
+  await checkLostWalk(url, readDOM);
   console.log(
     'Idle canvas, keyboard overlays and recap playback verified with both motion preferences.'
   );
