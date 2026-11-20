@@ -104,11 +104,13 @@ try {
         '--no-sandbox',
         '--user-data-dir=' + join(profile, String(reduced)),
         ...(reduced ? ['--force-prefers-reduced-motion'] : []),
-        '--virtual-time-budget=10000',
+        '--virtual-time-budget=3000',
+        '--no-proxy-server',
+        '--disable-background-networking',
         '--dump-dom',
-        url + path,
+        url.replace('localhost', '127.0.0.1') + path,
       ],
-      { timeout: 20000 }
+      { timeout: 60000 }
     );
     return stdout;
   };
