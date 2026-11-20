@@ -1,5 +1,6 @@
 /** Check motion and keyboard overlays in the built game using headless Chrome. */
 import assert from 'node:assert/strict';
+import { checkGuestSign } from './check-guest-sign.mjs';
 import { execFile, spawn } from 'node:child_process';
 import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -107,6 +108,7 @@ try {
       'weekly recap replay and rest state'
     );
   }
+  await checkGuestSign(url, readDOM);
   console.log(
     'Idle canvas, keyboard overlays and recap playback verified with both motion preferences.'
   );
