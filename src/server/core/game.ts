@@ -41,13 +41,14 @@ import {
   rankFor,
 } from '../../shared/lore.ts';
 import { regionInfo, themeFor } from '../../shared/themes.ts';
+import { FLASK_LIGHT, MAX_PATH } from '../../shared/walk.ts';
 import type { Store } from './store.ts';
 
 export const BASE_LIGHT = 30;
 /** Quiet subreddits get more light so one explorer can still make progress. */
 export const QUIET_LIGHT = 60;
 export const QUIET_THRESHOLD = 10;
-export const FLASK_LIGHT = 5;
+export { FLASK_LIGHT };
 export const RELIC_SCORE = 10;
 export const DEED_SCORE = 5;
 /** Kindling a sign warms both sides: score for its author, light for the reader. */
@@ -57,7 +58,6 @@ const MAX_OTHERS = 12;
 
 /** A rule the player ran into. The message is safe to show them. */
 export class GameError extends Error {}
-const MAX_PATH = 400;
 
 export type Player = {
   /** Stable Reddit user id, or null when logged out. */

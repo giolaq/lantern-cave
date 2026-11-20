@@ -34,6 +34,7 @@ import { DEED_LABELS, type DeedView, SIGN_PHRASES } from '../shared/lore.ts';
 import { sessionLoader } from './session-loader.ts';
 import { createWalkHints } from './walk-hints.ts';
 import { isMuted, setMuted, setSoundTheme, sfx, unlockSound } from './sound.ts';
+import { previewWalk } from '../shared/walk.ts';
 import { reportCheckpoint } from './journey.ts';
 
 // ---- Elements ---------------------------------------------------------------
@@ -116,7 +117,7 @@ let drawY = 0;
 let camX = 0;
 let camY = 0;
 let walk: { path: number[]; from: number; startedAt: number } | null = null;
-let hover: { target: number; path: number[]; cost: number } | null = null;
+let hover: ({ target: number } & ReturnType<typeof previewWalk>) | null = null;
 
 // Isometric diamond width and height, wall height, and how far the view sits below centre.
 let tw = 64;
@@ -398,20 +399,6 @@ const findPath = (from: number, to: number): number[] | null => {
   return path;
 };
 
-/** The part of a route the lantern can pay for, and what it costs. */
-const affordable = (path: number[]): { path: number[]; cost: number } => {
-  let budget = light;
-  let reach = 0;
-  for (const step of path) {
-    if (!trod.has(step)) {
-      if (budget <= 0) break;
-      budget--;
-    }
-    reach++;
-  }
-  return { path: path.slice(0, reach), cost: light - budget };
-};
-
 // ---- Walking ----------------------------------------------------------------
 
 const accentOf = (region: number): readonly number[] => ACCENTS[region] ?? GOLD;
@@ -468,7 +455,7 @@ const walkTo = async (target: number): Promise<void> => {
   }
   const full = findPath(pos, target);
   if (!full || full.length === 0) return;
-  const { path } = affordable(full);
+  const { path } = previewWalk(full, light, trod, flasks);
   if (path.length === 0) {
     toast('Your lantern is out. Old trails are still free to walk.');
     return;
@@ -867,7 +854,7 @@ canvas.addEventListener('pointermove', (event) => {
   if (target === null || target === pos || kind.get(target) !== FLOOR) return;
   const full = findPath(pos, target);
   if (!full) return;
-  hover = { target, ...affordable(full) };
+  hover = { target, ...previewWalk(full, light, trod, flasks) };
 });
 canvas.addEventListener('pointerleave', () => {
   hover = null;
@@ -2493,7 +2480,10 @@ const draw = (frameTime: number): void => {
     const steps = hover.path;
     const end = steps[steps.length - 1];
     if (end !== undefined) {
-      const label = hover.cost === 0 ? 'free' : `−${hover.cost} light`;
+      const spend = hover.cost === 0 ? 'free' : `−${hover.cost} light`;
+      const label = hover.gained
+        ? `${spend} · +${hover.gained} from oil`
+        : spend;
       ctx.font = `600 ${Math.round(
         Math.max(11, tw * 0.17)
       )}px system-ui, sans-serif`;
