@@ -8,6 +8,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createInterface } from 'node:readline';
 import { promisify } from 'node:util';
+import { checkLostWalk } from './check-lost-walk.mjs';
 
 const run = promisify(execFile);
 const chrome = process.env.CHROME_BIN ?? 'google-chrome';
@@ -138,6 +139,7 @@ try {
       'weekly recap replay and rest state'
     );
   }
+  await checkLostWalk(url, readDOM);
   await checkGuestSign(url, readDOM);
   await checkNearbySigns(url, readDOM);
   console.log(
