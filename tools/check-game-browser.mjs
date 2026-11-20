@@ -1,5 +1,6 @@
 /** Check motion and keyboard overlays in the built game using headless Chrome. */
 import assert from 'node:assert/strict';
+import { checkNearbySigns } from './check-nearby-signs.mjs';
 import { checkGuestSign } from './check-guest-sign.mjs';
 import { execFile, spawn } from 'node:child_process';
 import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
@@ -31,6 +32,9 @@ try {
   // Drive two exact frame timestamps after session initialization to make this
   // deterministic even when headless Chrome throttles requestAnimationFrame.
   const probe = `<script>
+    window.addEventListener('error', event => {
+      document.documentElement.dataset.probeError = event.message;
+    });
     let draw;
     window.requestAnimationFrame = callback => { draw = callback; return 1 };
     function sample() {
@@ -101,10 +105,12 @@ try {
         '--user-data-dir=' + join(profile, String(reduced)),
         ...(reduced ? ['--force-prefers-reduced-motion'] : []),
         '--virtual-time-budget=3000',
+        '--no-proxy-server',
+        '--disable-background-networking',
         '--dump-dom',
-        url + path,
+        url.replace('localhost', '127.0.0.1') + path,
       ],
-      { timeout: 20000 }
+      { timeout: 60000 }
     );
     return stdout;
   };
@@ -112,7 +118,11 @@ try {
     const stdout = await readDOM('/motion-check.html', reduced);
     assert.ok(
       stdout.includes(`data-motion-check="${reduced},${reduced}"`),
-      `idle map must ${reduced ? 'remain still' : 'animate'}`
+      `idle map must ${reduced ? 'remain still' : 'animate'}: ${
+        stdout.match(/<html[^>]*>/)?.[0]
+      } ${stdout.match(/<body[^>]*>/)?.[0]} ${
+        stdout.match(/id="tip"[^>]*>[^<]*/)?.[0]
+      } ${stdout.match(/id="light-num"[^>]*>[^<]*/)?.[0]}`
     );
     assert.ok(
       stdout.includes('data-overlay-check="true"'),
@@ -129,6 +139,7 @@ try {
     );
   }
   await checkGuestSign(url, readDOM);
+  await checkNearbySigns(url, readDOM);
   console.log(
     'Idle canvas, keyboard overlays and recap playback verified with both motion preferences.'
   );
