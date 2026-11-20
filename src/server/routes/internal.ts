@@ -3,6 +3,7 @@ import type { TriggerResponse, UiResponse } from '@devvit/web/shared';
 import { context } from '@devvit/web/server';
 import { caveDate } from '../../shared/cave.ts';
 import { ensureDailyPost, ensureRecapPost } from '../core/post.ts';
+import { postPermalink } from '../core/post-link.ts';
 
 export const internal = new Hono();
 
@@ -10,7 +11,7 @@ internal.post('/menu/post-create', async (c) => {
   try {
     const post = await ensureDailyPost();
     return c.json<UiResponse>({
-      navigateTo: `https://reddit.com/r/${context.subredditName}/comments/${post.id}`,
+      navigateTo: postPermalink(context.subredditName, post.id),
     });
   } catch (error) {
     console.error('menu post-create failed', error);
@@ -25,7 +26,7 @@ internal.post('/menu/recap-create', async (c) => {
   try {
     const post = await ensureRecapPost(caveDate(Date.now()).week);
     return c.json<UiResponse>({
-      navigateTo: `https://reddit.com/r/${context.subredditName}/comments/${post.id}`,
+      navigateTo: postPermalink(context.subredditName, post.id),
     });
   } catch (error) {
     console.error('menu recap-create failed', error);

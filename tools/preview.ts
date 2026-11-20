@@ -172,8 +172,12 @@ const server = createServer(async (req, res) => {
       );
       return send(200, { pos: out.pos, light: out.light });
     }
-    if (url.pathname === '/api/summary')
-      return send(200, await getSummary(store, player, Date.now()));
+    if (url.pathname === '/api/summary') {
+      const summary = await getSummary(store, player, Date.now());
+      if (referer.searchParams.get('post') === 'previous')
+        summary.todayUrl = new URL('/splash.html', referer.origin).href;
+      return send(200, summary);
+    }
     if (url.pathname === '/api/journey') {
       res.writeHead(204);
       res.end();
@@ -189,7 +193,7 @@ const server = createServer(async (req, res) => {
       );
       return send(200, {
         ...(await getRecap(store, week, Date.now())),
-        todayUrl: `http://localhost:${port}/game.html`,
+        todayUrl: new URL('/splash.html', referer.origin).href,
       });
     }
     if (
@@ -266,6 +270,14 @@ const server = createServer(async (req, res) => {
       );
     }
 
+    if (url.pathname === '/preview/navigation.js') {
+      res.writeHead(200, { 'Content-Type': 'text/javascript' });
+      res.end(
+        await readFile(join(import.meta.dirname, 'preview-navigation.js'))
+      );
+      return;
+    }
+
     const file = normalize(url.pathname === '/' ? '/game.html' : url.pathname);
     const target = join(root, file);
     if (!target.startsWith(root)) throw new Error('outside root');
@@ -273,7 +285,17 @@ const server = createServer(async (req, res) => {
     res.writeHead(200, {
       'Content-Type': types[extname(file)] ?? 'application/octet-stream',
     });
-    res.end(data);
+    if (file === '/splash.html' || file === '/recap.html') {
+      const html = data
+        .toString()
+        .replace(
+          '</head>',
+          '<script src="/preview/navigation.js"></script></head>'
+        );
+      res.end(html);
+    } else {
+      res.end(data);
+    }
   } catch (error) {
     if (error instanceof GameError)
       return send(400, { type: 'error', message: error.message });
