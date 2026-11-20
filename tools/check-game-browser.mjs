@@ -3,11 +3,11 @@ import assert from 'node:assert/strict';
 import { checkGuestSign } from './check-guest-sign.mjs';
 import { execFile, spawn } from 'node:child_process';
 import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { isAdjacent } from '../src/shared/cave.ts';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createInterface } from 'node:readline';
 import { promisify } from 'node:util';
-import { isAdjacent } from '../src/shared/cave.ts';
 
 const run = promisify(execFile);
 const chrome = process.env.CHROME_BIN ?? 'google-chrome';
@@ -109,30 +109,6 @@ try {
     );
     return stdout;
   };
-  for (const reduced of [false, true]) {
-    const stdout = await readDOM('/motion-check.html', reduced);
-    assert.ok(
-      stdout.includes(`data-motion-check="${reduced},${reduced}"`),
-      `idle map must ${reduced ? 'remain still' : 'animate'}`
-    );
-    assert.ok(
-      stdout.includes('data-overlay-check="true"'),
-      'dialog focus and arrow keys'
-    );
-    assert.ok(
-      stdout.includes('data-deeds-check="true"'),
-      'deeds visibility and expanded state'
-    );
-    const recapDOM = await readDOM('/recap-check.html?week=0', reduced);
-    assert.ok(
-      recapDOM.includes('data-recap-check="true"'),
-      'weekly recap replay and rest state'
-    );
-    assert.ok(
-      recapDOM.includes('data-region-check="final"'),
-      'finished expedition rows'
-    );
-  }
   const emptyRecap = await readDOM('/recap-check.html', true);
   assert.ok(
     emptyRecap.includes('data-region-check="empty"'),
@@ -151,6 +127,27 @@ try {
     partialRecap.includes('data-region-check="partial"'),
     'open regions after a real step'
   );
+  for (const reduced of [false, true]) {
+    const stdout = await readDOM('/motion-check.html', reduced);
+    assert.ok(
+      stdout.includes(`data-motion-check="${reduced},${reduced}"`),
+      `idle map must ${reduced ? 'remain still' : 'animate'}`
+    );
+    assert.ok(
+      stdout.includes('data-overlay-check="true"'),
+      'dialog focus and arrow keys'
+    );
+    assert.ok(
+      stdout.includes('data-deeds-check="true"'),
+      'deeds visibility and expanded state'
+    );
+    const recapDOM = await readDOM('/recap-check.html?week=0', reduced);
+    assert.ok(
+      recapDOM.includes('data-recap-check="true"') &&
+        recapDOM.includes('data-region-check="final"'),
+      'weekly recap replay, finished expedition rows and rest state'
+    );
+  }
   await checkGuestSign(url, readDOM);
   console.log(
     'Idle canvas, keyboard overlays and recap playback verified with both motion preferences.'
