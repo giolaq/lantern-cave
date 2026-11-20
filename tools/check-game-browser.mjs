@@ -32,7 +32,7 @@ try {
   const probe = `<script>
     let draw;
     window.requestAnimationFrame = callback => { draw = callback; return 1 };
-    async function sample() {
+    function sample() {
       if (!draw || document.querySelector('#light-num')?.textContent === '–') {
         setTimeout(sample, 25);
         return;
@@ -47,20 +47,20 @@ try {
 
       const get = id => document.getElementById(id);
       const sign = get('sign-sheet');
+      get('sign-btn').focus();
       get('sign-btn').click();
       const phraseFocused = get('phrases').contains(document.activeElement);
       get('sound-btn').focus();
       const mapInert = sign.contains(document.activeElement);
       get('sign-cancel').click();
-      await new Promise(resolve => sign.addEventListener('close', resolve, {once:true}));
       const signRestored = document.activeElement === get('sign-btn');
 
+      get('help-btn').focus();
       get('help-btn').click();
       const arrowsAvailable = get('help-close').dispatchEvent(
         new KeyboardEvent('keydown', {key:'ArrowDown', bubbles:true, cancelable:true})
       );
       get('help-close').click();
-      await new Promise(resolve => get('help').addEventListener('close', resolve, {once:true}));
       document.body.dataset.overlayCheck = [
         phraseFocused, mapInert, signRestored, arrowsAvailable, document.activeElement === get('help-btn')
       ].every(Boolean);
