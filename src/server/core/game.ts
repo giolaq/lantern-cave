@@ -788,6 +788,7 @@ export const getResult = async (
       date.dayIdx + 1 < REGION_COUNT
         ? regionInfo(themeFor(date.dayNum + 1), date.dayIdx + 1).name
         : null,
+    resetsAt: nowMs + date.msToReset,
     msToReset: date.msToReset,
     deeds: deedViews(date, s),
     title: rankFor(Number(lifeTiles ?? 0)),
