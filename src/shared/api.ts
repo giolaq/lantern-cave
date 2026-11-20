@@ -50,6 +50,9 @@ export type Community = {
   explorersToday: number;
 };
 
+/** True while the explorer still needs to learn that kind of step. */
+export type WalkLessons = { dark: boolean; trail: boolean };
+
 export type SessionResponse = {
   type: 'session';
   username: string;
@@ -61,6 +64,7 @@ export type SessionResponse = {
   light: number;
   maxLight: number;
   firstVisit: boolean;
+  walkLessons: WalkLessons;
   done: boolean;
   tiles: Tiles;
   /** Every tile anyone has walked this expedition. */

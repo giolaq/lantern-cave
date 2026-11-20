@@ -434,12 +434,14 @@ export const getSession = async (
   const cave = await caveOf(store, date.week);
   const s = await loadDay(store, cave, date, player.id);
 
-  const [trodRaw, freshRaw, community, streak] = await Promise.all([
+  const [trodRaw, freshRaw, community, streak, life] = await Promise.all([
     store.hGetAll(keys.trod(date.week)),
     store.hGetAll(keys.fresh(date.week, date.dayNum)),
     communityFor(store, cave, date),
     streakFor(store, date, player.id),
+    player.id ? store.hMGet(keys.life(player.id), ['tiles', 'freeTrail']) : [],
   ]);
+  const needsDark = player.id !== null && Number(life[0] ?? 0) === 0;
   const trod = Object.keys(trodRaw).map(Number);
   const seen = revealAround([...trod, s.pos]);
   const [items, signs, others] = await Promise.all([
@@ -459,6 +461,11 @@ export const getSession = async (
     light: s.light,
     maxLight: s.maxLight,
     firstVisit: !s.started,
+    walkLessons: {
+      dark: needsDark,
+      // Older accounts with lit tiles predate the separate free-trail lesson.
+      trail: life[1] === 'unseen' || (needsDark && life[1] !== 'walked'),
+    },
     done: s.done,
     tiles: classify(cave, date, seen),
     trod,
@@ -488,6 +495,7 @@ export const takeSteps = async (
   const s = await loadDay(store, cave, date, player.id);
   const events: GameEvent[] = [];
   const trodNew: number[] = [];
+  let confirmedSteps = 0;
   let stopped = false;
   let scoreGain = 0;
   let trailBy: string | null = null;
@@ -531,6 +539,7 @@ export const takeSteps = async (
         trodNew.push(next);
       }
     }
+    confirmedSteps++;
     s.pos = next;
     trailBy = walkedBefore ? trailOwner(already[n], player) : null;
 
@@ -566,8 +575,19 @@ export const takeSteps = async (
     saveDay(store, date, player.id, s),
     markPlayed(store, date, player, nowMs),
   ];
-  if (trodNew.length > 0)
-    writes.push(store.hIncrBy(keys.life(player.id), 'tiles', trodNew.length));
+  const lifeKey = keys.life(player.id);
+  const walkedFree = confirmedSteps > trodNew.length;
+  if (walkedFree) writes.push(store.hSet(lifeKey, { freeTrail: 'walked' }));
+  if (trodNew.length > 0) {
+    writes.push(
+      store.hIncrBy(lifeKey, 'tiles', trodNew.length).then(async (total) => {
+        if (total === trodNew.length && !walkedFree) {
+          // First dark walk. Preserve a free lesson already learned on another walk.
+          await store.hSetNX(lifeKey, 'freeTrail', 'unseen');
+        }
+      })
+    );
+  }
   if (scoreGain > 0)
     writes.push(store.zIncrBy(keys.leaders(date.week), player.id, scoreGain));
   if (trodNew.length > 0) {

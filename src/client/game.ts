@@ -106,7 +106,7 @@ let maxLight = 1;
 let hint: Hint = { dir: null, near: false };
 let busy = false;
 let burnedToday = false;
-const walkHint = createWalkHints();
+let walkHint = createWalkHints({ dark: false, trail: false });
 let canSign = false;
 let trailBy: string | null = null;
 let tipOverride: string | null = null;
@@ -261,7 +261,7 @@ const currentTip = (): string => {
     return 'Log in to Reddit to carry a lantern. You can still look around.';
   if (light <= 0)
     return 'Your lantern is out. Old trails are still free to walk.';
-  if (!burnedToday && session.firstVisit)
+  if (!burnedToday && session.walkLessons.dark)
     return 'Tap a tile to walk. Dark tiles cost 1 light.';
   if (hint.near) return 'The flame is straining. Something is very close.';
   if (trailBy)
@@ -490,8 +490,7 @@ const walkTo = async (target: number): Promise<void> => {
     const walkedUpTo = path.lastIndexOf(out.pos);
     if (walkedUpTo >= 0) reportCheckpoint(session, 'walk');
     if (out.trodNew.length) reportCheckpoint(session, 'light');
-    if (session.firstVisit)
-      tipOverride = walkHint(walkedUpTo + 1, out.trodNew.length, out.trailBy);
+    tipOverride = walkHint(walkedUpTo + 1, out.trodNew.length, out.trailBy);
     for (let n = 0; n <= walkedUpTo; n++) trod.add(path[n] as number);
     for (const f of out.flasks) flasks.add(f);
     for (const r of out.relics) relics.set(r.idx, r);
@@ -1228,7 +1227,7 @@ const firstStepTile = (): number | null => {
   if (
     !session ||
     !session.loggedIn ||
-    !session.firstVisit ||
+    !session.walkLessons.dark ||
     burnedToday ||
     busy
   )
@@ -1617,7 +1616,7 @@ const draw = (frameTime: number): void => {
 
   // First visit: point at a dark tile right next to the explorer.
   if (
-    session.firstVisit &&
+    session.walkLessons.dark &&
     !burnedToday &&
     session.loggedIn &&
     !busy &&
@@ -2721,6 +2720,7 @@ const loadSession = sessionLoader(
   async () => {
     const s = await call<SessionResponse>('/api/session');
     session = s;
+    walkHint = createWalkHints(s.walkLessons);
     applyTheme(themeOverride ?? s.theme);
     // Tiles known at load appear at once; only later discoveries fade in.
     absorbTiles(s.tiles, -10000);

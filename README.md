@@ -104,6 +104,8 @@ Installing the app creates the first post. Moderators can also use the subreddit
 
 ## Data in Redis
 
+The lifetime hash `life:{userId}` tracks lit tiles and whether the explorer has followed a free trail. Those two facts keep unfinished walking hints available after reopening the cave.
+
 | Key                      | Type       | Holds                                            |
 | ------------------------ | ---------- | ------------------------------------------------ |
 | `seeds`                  | hash       | week number → secret cave seed                   |
