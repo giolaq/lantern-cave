@@ -4,6 +4,7 @@ import { checkNearbySigns } from './check-nearby-signs.mjs';
 import { checkGuestSign } from './check-guest-sign.mjs';
 import { execFile, spawn } from 'node:child_process';
 import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { isAdjacent } from '../src/shared/cave.ts';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createInterface } from 'node:readline';
@@ -115,6 +116,24 @@ try {
     );
     return stdout;
   };
+  const emptyRecap = await readDOM('/recap-check.html', true);
+  assert.ok(
+    emptyRecap.includes('data-region-check="empty"'),
+    'open regions with zero mapped tiles'
+  );
+  const explorer = await (await fetch(url + '/api/session?user=mapper')).json();
+  const tile = explorer.tiles.floor.find((i) => isAdjacent(explorer.pos, i));
+  assert.notEqual(tile, undefined);
+  const step = await fetch(url + '/api/step?user=mapper', {
+    method: 'POST',
+    body: JSON.stringify({ path: [tile] }),
+  });
+  assert.equal(step.status, 200);
+  const partialRecap = await readDOM('/recap-check.html', true);
+  assert.ok(
+    partialRecap.includes('data-region-check="partial"'),
+    'open regions after a real step'
+  );
   for (const reduced of [false, true]) {
     const stdout = await readDOM('/motion-check.html', reduced);
     assert.ok(
@@ -135,8 +154,9 @@ try {
     );
     const recapDOM = await readDOM('/recap-check.html?week=0', reduced);
     assert.ok(
-      recapDOM.includes('data-recap-check="true"'),
-      'weekly recap replay and rest state'
+      recapDOM.includes('data-recap-check="true"') &&
+        recapDOM.includes('data-region-check="final"'),
+      'weekly recap replay, finished expedition rows and rest state'
     );
   }
   await checkLostWalk(url, readDOM);

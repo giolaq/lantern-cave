@@ -13,11 +13,37 @@ const advance = (time) => {
   callbacks.forEach((callback) => callback(time));
 };
 
-const checkRecap = () => {
+const checkRecap = async () => {
   if (document.querySelector('#st-pct').textContent === '–') {
     setTimeout(checkRecap, 25);
     return;
   }
+  const expected = await (await fetch('/api/recap' + location.search)).json();
+  const rows = [...document.querySelectorAll('#regions li')];
+  const matches =
+    rows.length === expected.open &&
+    rows.every((row, index) => {
+      const region = expected.regions[index];
+      const finder = region.relicBy
+        ? 'Relic found by u/' + region.relicBy
+        : expected.final
+        ? 'Relic never found'
+        : 'Relic still hidden';
+      return (
+        row.querySelector('.region-name').textContent === region.name &&
+        row.querySelector('.region-progress').textContent ===
+          region.mapped + ' of ' + region.total + ' tiles mapped' &&
+        row.querySelector('.region-relic').textContent === finder
+      );
+    });
+  document.body.dataset.regionCheck = matches
+    ? expected.final
+      ? 'final'
+      : expected.mapped === 0
+      ? 'empty'
+      : 'partial'
+    : 'mismatch';
+
   const map = document.querySelector('#map');
   const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const initial = map.toDataURL();
