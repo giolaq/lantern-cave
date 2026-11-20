@@ -134,6 +134,17 @@ test('caves are deterministic and every region is fully connected', () => {
   }
 });
 
+test('a result carries the UTC deadline for its own descent', async () => {
+  const store = createMemoryStore();
+  const monday = Date.UTC(2026, 10, 23);
+  const sundayResult = await getResult(store, ada, monday - 1);
+  const mondayResult = await getResult(store, ada, monday);
+  assert.equal(sundayResult.resetsAt, monday);
+  assert.equal(sundayResult.tomorrowRegion, null);
+  assert.equal(mondayResult.resetsAt, monday + DAY);
+  assert.ok(mondayResult.tomorrowRegion);
+});
+
 test('the calendar starts expeditions on Monday UTC', () => {
   const monday = caveDate(MONDAY);
   assert.equal(monday.dayIdx, 0);

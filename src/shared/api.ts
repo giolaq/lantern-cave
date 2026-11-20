@@ -164,6 +164,8 @@ export type ResultResponse = {
   leaders: LeaderRow[];
   todayRegion: string;
   tomorrowRegion: string | null;
+  /** UTC midnight that ends the descent represented by this snapshot. */
+  resetsAt: number;
   msToReset: number;
   deeds: DeedView[];
   title: RankView;

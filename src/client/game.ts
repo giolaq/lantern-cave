@@ -12,6 +12,7 @@ import type {
   SignResponse,
   SignView,
   StepResponse,
+  SummaryResponse,
   Tiles,
 } from '../shared/api.ts';
 import {
@@ -31,6 +32,8 @@ import {
   regionInfo,
 } from '../shared/themes.ts';
 import { DEED_LABELS, type DeedView, SIGN_PHRASES } from '../shared/lore.ts';
+import { navigateTo } from '@devvit/web/client';
+import { nextOpening, resultOpeningFor } from './result-countdown.ts';
 import { sessionLoader } from './session-loader.ts';
 import { createWalkHints } from './walk-hints.ts';
 import { isMuted, setMuted, setSoundTheme, sfx, unlockSound } from './sound.ts';
@@ -245,13 +248,6 @@ const toast = (message: string, ms = 2600): void => {
   toastEl.classList.add('show');
   window.clearTimeout(toastTimer);
   toastTimer = window.setTimeout(() => toastEl.classList.remove('show'), ms);
-};
-
-const formatCountdown = (ms: number): string => {
-  const minutes = Math.max(0, Math.round(ms / 60000));
-  const h = Math.floor(minutes / 60);
-  const m = minutes % 60;
-  return h > 0 ? `${h}h ${String(m).padStart(2, '0')}m` : `${m}m`;
 };
 
 const currentTip = (): string => {
@@ -630,6 +626,55 @@ const showShareState = (started: boolean, posted: boolean): void => {
   );
 };
 
+let resultOpening: { deadline: number; region: string | null } | null = null;
+let openingTimer = 0;
+
+const updateOpening = (): void => {
+  window.clearTimeout(openingTimer);
+  if (!resultOpening || !veilEl.open) return;
+  const remaining = resultOpening.deadline - Date.now();
+  const { text, delay } = nextOpening(resultOpening.region, remaining);
+  setText('tomorrow', text);
+  if (delay > 0) {
+    openingTimer = window.setTimeout(updateOpening, delay);
+    return;
+  }
+  // All stats and actions below belong to the previous descent.
+  const restoreFocus = el('result-extra').contains(document.activeElement);
+  el('card-kicker').hidden = true;
+  el('result-stats').hidden = true;
+  el('result-extra').hidden = true;
+  setText('card-title', 'A new descent is ready');
+  setText('card-close', 'Open today’s descent');
+  if (restoreFocus) el('card-close').focus();
+};
+
+const resultHasReset = (): boolean =>
+  resultOpening !== null && Date.now() >= resultOpening.deadline;
+
+const openCurrentDescent = async (): Promise<void> => {
+  const button = el<HTMLButtonElement>('card-close');
+  if (button.disabled) return;
+  const opening = resultOpening;
+  button.disabled = true;
+  try {
+    const summary = await call<SummaryResponse>('/api/summary');
+    if (!veilEl.open || resultOpening !== opening) return;
+    if (summary.todayUrl) navigateTo(summary.todayUrl);
+    else window.location.reload();
+  } catch {
+    if (veilEl.open && resultOpening === opening)
+      setText('tomorrow', 'Could not open today’s descent. Try again.');
+  } finally {
+    button.disabled = false;
+    if (veilEl.open && resultOpening === opening) button.focus();
+  }
+};
+
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden) updateOpening();
+});
+
 const showResult = async (): Promise<void> => {
   if (!session || !session.loggedIn) return;
   try {
@@ -707,13 +752,6 @@ const showResult = async (): Promise<void> => {
       t.nextAt === null ? 1 : (t.tiles - t.from) / (t.nextAt - t.from);
     el('title-fill').style.width = `${Math.round(Math.min(1, span) * 100)}%`;
 
-    const wait = formatCountdown(r.msToReset);
-    setText(
-      'tomorrow',
-      r.tomorrowRegion
-        ? `${r.tomorrowRegion} opens in ${wait}.`
-        : `The cave is fully open. A new one begins in ${wait}.`
-    );
     el('share-preview').innerHTML = r.shareText
       .split('  \n')
       .map((line) => escapeHtml(line).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>'))
@@ -724,7 +762,12 @@ const showResult = async (): Promise<void> => {
       light > 0 ? `Keep exploring (${light} light left)` : 'Back to the map'
     );
     el<HTMLDetailsElement>('result-details').open = false;
+    el('card-kicker').hidden = false;
+    el('result-stats').hidden = false;
+    el('result-extra').hidden = false;
+    resultOpening = resultOpeningFor(r, session);
     veilEl.showModal();
+    updateOpening();
     el('card').scrollTop = 0;
     el('card-close').focus({ preventScroll: true });
   } catch (error) {
@@ -737,6 +780,10 @@ const showResult = async (): Promise<void> => {
 };
 
 shareBtn.addEventListener('click', async () => {
+  if (resultHasReset()) {
+    updateOpening();
+    return;
+  }
   shareBtn.disabled = true;
   try {
     await call<ShareResponse>('/api/share', {});
@@ -751,8 +798,15 @@ shareBtn.addEventListener('click', async () => {
 });
 
 endBtn.addEventListener('click', () => void showResult());
-el('card-close').addEventListener('click', () => veilEl.close());
-veilEl.addEventListener('close', () => endBtn.focus());
+el('card-close').addEventListener('click', () => {
+  if (resultHasReset()) void openCurrentDescent();
+  else veilEl.close();
+});
+veilEl.addEventListener('close', () => {
+  window.clearTimeout(openingTimer);
+  resultOpening = null;
+  endBtn.focus();
+});
 
 // ---- Input ------------------------------------------------------------------
 
