@@ -1,4 +1,5 @@
 import { Hono } from 'hono';
+import { dailyPostId, shortPostId, todayPostLink } from '../core/post-link.ts';
 import { caveDate } from '../../shared/cave.ts';
 import { context, reddit, redis } from '@devvit/web/server';
 import type {
@@ -71,7 +72,14 @@ const learnAvatar = async (name: string): Promise<void> => {
 
 api.get('/summary', async (c) => {
   try {
-    return c.json(await getSummary(redis, await currentPlayer(), Date.now()));
+    const now = Date.now();
+    const [summary, todayUrl] = await Promise.all([
+      currentPlayer().then((player) => getSummary(redis, player, now)),
+      context.postId
+        ? todayPostLink(redis, now, context.subredditName, context.postId)
+        : null,
+    ]);
+    return c.json({ ...summary, todayUrl });
   } catch (error) {
     console.error('summary failed', error);
     return c.json(
@@ -97,10 +105,7 @@ api.get('/recap', async (c) => {
     const now = Date.now();
     const week = Number(context.postData?.week ?? caveDate(now).week);
     const recap = await getRecap(redis, week, now);
-    const today = await redis.hGet('posts', String(caveDate(now).dayNum));
-    if (today && today !== 'pending' && context.subredditName) {
-      recap.todayUrl = `https://www.reddit.com/r/${context.subredditName}/comments/${today}`;
-    }
+    recap.todayUrl = await todayPostLink(redis, now, context.subredditName);
     return c.json(recap);
   } catch (error) {
     if (error instanceof GameError) return c.json(fail(error.message), 400);
@@ -224,11 +229,25 @@ api.post('/share', async (c) => {
     if (!context.postId)
       return c.json(fail('Open the game from its post to share.'), 400);
     const who = { id: player.id, name: player.name };
-    const text = await claimShare(redis, who, Date.now());
+    const now = Date.now();
+    const todayId = await dailyPostId(redis, now);
+    if (!todayId)
+      return c.json(
+        fail('Today’s post is being prepared. Try sharing again shortly.'),
+        503
+      );
+    if (shortPostId(todayId) !== shortPostId(context.postId))
+      return c.json(
+        fail(
+          'Today has a new post. Reopen this post and choose “Open today’s post” to share there.'
+        ),
+        400
+      );
+    const text = await claimShare(redis, who, now);
     try {
       await reddit.submitComment({ id: context.postId, text, runAs: 'USER' });
     } catch (error) {
-      await releaseShare(redis, who, Date.now());
+      await releaseShare(redis, who, now);
       throw error;
     }
     return c.json<ShareResponse>({ type: 'share', text });

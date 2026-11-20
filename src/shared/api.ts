@@ -173,6 +173,8 @@ export type ResultResponse = {
 
 export type SummaryResponse = {
   type: 'summary';
+  /** Available when this post precedes today's published descent. */
+  todayUrl: string | null;
   week: number;
   dayIdx: number;
   regionName: string;

@@ -891,6 +891,7 @@ export const getSummary = async (
     ]);
   return {
     type: 'summary',
+    todayUrl: null,
     week: date.week,
     dayIdx: date.dayIdx,
     regionName: region.name,

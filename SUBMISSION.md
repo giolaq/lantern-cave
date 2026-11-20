@@ -2,24 +2,27 @@
 
 Draft for Reddit's Game of the Day hackathon (Devpost). Submissions close **Tuesday 8 December 2026, 6:00 pm PT**. Nothing here has been submitted.
 
-## Rehearsal on 18 November 2026
+## Rehearsal on 20 November 2026
 
-The public reading checks below are recorded in [issue #15](https://github.com/giolaq/lantern-cave/issues/15). The playable post’s installed revision is unconfirmed.
+| Entry link                                                                                                                              | What was verified                                                                                                                                                             |
+| --------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [Test subreddit](https://www.reddit.com/r/lantern_cave_dev/new/)                                                                        | The public feed listed Lantern as installed and showed daily posts through Friday, 20 November.                                                                               |
+| [Saved Day 3 demo · The Flooded Gallery](https://www.reddit.com/r/lantern_cave_dev/comments/1xz0h7t/lantern_day_3_the_flooded_gallery/) | The feed still links this post after two daily rollovers. A clean, signed-out Chrome profile reached Reddit’s human verification before the game frame loaded.                |
+| [Day 5 post · The Collapse](https://www.reddit.com/r/lantern_cave_dev/comments/1y0ovst/lantern_day_5_the_collapse/)                     | The public reader displayed the Friday post title and app author.                                                                                                             |
+| [Devvit listing](https://developers.reddit.com/apps/lantern-cave)                                                                       | The signed-out listing says the visitor lacks permission to see app details. A read-only Devvit CLI check identified the installed version as 0.0.1.12, uploaded 12 November. |
+| Populated recap (supporting evidence)                                                                                                   | The public feed inspected on 20 November contained daily descents only. A public populated recap permalink is still needed.                                                   |
 
-| Entry link                                                                                                                             | Rehearsal result                                                                                                       |
-| -------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
-| [Test subreddit](https://www.reddit.com/r/lantern_cave_dev/)                                                                           | Opened while signed out. The subreddit lists Lantern as installed.                                                     |
-| [Day 3 demo post · The Flooded Gallery](https://www.reddit.com/r/lantern_cave_dev/comments/1xz0h7t/lantern_day_3_the_flooded_gallery/) | The post opened while signed out. Signed-in play, sharing and reopening on this exact permalink remain to be verified. |
-| [Devvit listing](https://developers.reddit.com/apps/lantern-cave)                                                                      | The listing URL responded, but its app details require permission. Check access with the intended reviewer account.    |
-| Populated map recap (supporting evidence)                                                                                              | A verified permalink is still needed.                                                                                  |
+**Build tested.** The offline rehearsal used [main at 000f4f7](https://github.com/giolaq/lantern-cave/commit/000f4f7) with this saved-post navigation fix. It includes first-move hints, **View progress**, one-time snapshot sharing, and Journeys instrumentation. The installed build predates these changes. The root README’s play instructions and the description below were checked against the local build. Repeat the comparison against the version judges will play.
 
-The repository check used main at [f6cf23d](https://github.com/giolaq/lantern-cave/commit/f6cf23d). The README’s entry button, light costs, signs, result card and weekly map match that revision. It includes first-move hints. Open pull requests describe proposed changes. Before using the copy below, check it against the build served by the demo post.
+**Local result.** The production route handlers ran against in-memory host services. Two install deliveries produced one post. A fixture spent light, reopened at the saved tile, viewed progress, and shared once. After a simulated daily reset and Monday rollover, the saved permalink pointed to the new daily discussion and the completed week’s recap linked back to it. Reproduce with `node --experimental-test-module-mocks tools/check-demo-path.mjs` after `npm ci`.
+
+The built browser preview also passed at 320 × 568 and 1024 × 768. From an older splash, both local fixtures reached today’s splash and entered under the same identity. The second followed the first explorer’s trail for free. The populated local recap returned each to today’s splash. A guest fixture entered a read-only view at 390 × 844. These runs used local fixtures. As of 20 November, the owner reports zero recruited playtest participants.
 
 ## Remaining checks for the submission owner
 
 - [ ] From a non-moderator account, follow the demo permalink on desktop and in the iOS and Android Reddit clients. Walk, reopen, check saved light and position, and verify one result comment. Recheck the same link after a daily reset and a Monday rollover. [Demo verification](https://github.com/giolaq/lantern-cave/issues/6)
 - [ ] Run the proposed five-day playtest with 10–20 players. Record actual participation, session length and whether players recognize shared trails. Add an existing populated recap permalink once verified. [Playtest](https://github.com/giolaq/lantern-cave/issues/7)
-- [ ] Check the final README and description against the playable build, including the button labels, first move, flair, Snoovatars and results. Confirm all required links are accessible to judges.
+- [ ] Confirm the revision served by the intended demo. Compare its README and description with that playable build, including the entry button, first move, flair, Snoovatars and results. Confirm all required links are accessible to judges.
 - [ ] Assemble the description, app listing, test subreddit, playable post and root README for owner review by 7 December. The video and public repository link are optional. [Official submission requirements](https://redditgameofday2026.devpost.com/rules)
 
 ## Tagline
@@ -38,7 +41,7 @@ Each day you get one lantern of light. Stepping into the dark burns it; walking 
 - Your lantern's flame leans toward today's relic. Find it first and your name is on it for the week.
 - Three daily deeds (find the relic, plus two that rotate), oil flasks for extra light.
 - Leave one sign a day from a fixed list of phrases ("Relic this way", "Dead end"). Others can kindle it: they get light, you get score.
-- When your light runs out, your result card shows your tiles, streak, weekly rank and how much of the cave the community has mapped. One tap posts it as a spoiler-free emoji card in the comments.
+- View your progress while you explore. The result card shows your tiles and the community’s map. Expand it for deeds, streak and weekly rank. You can share one spoiler-free snapshot to the day’s comments. More walking updates your progress and leaves the posted snapshot intact.
 
 **Built for Reddit communities**
 

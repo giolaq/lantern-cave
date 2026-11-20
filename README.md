@@ -91,7 +91,7 @@ npm run build
 npm run preview -- --seed-crowd
 ```
 
-Open `http://localhost:5173/game.html`. Add `?user=name` to play as someone else, or `?user=anon` to see the logged-out view. `--seed-crowd` adds six simulated explorers so the map has trails and signs; leave it off to see an untouched cave. Open `/preview/near-relic?user=name` to walk that explorer next to today's relic. Shared results are printed to the server log instead of posted. Open `http://localhost:5173/recap.html` to see the map post for the current week; the simulated explorers get stand-in Snoovatars.
+Open `http://localhost:5173/splash.html` and choose **Enter the cave**. To rehearse an older demo permalink, use `/splash.html?post=previous&user=ada`. Choose **Open today’s post** and then **Enter the cave**. The preview carries the same explorer through both screens. Add `?user=name` to play as someone else, or `?user=anon` to see the logged-out view. `--seed-crowd` adds six simulated explorers so the map has trails and signs; leave it off to see an untouched cave. Open `/preview/near-relic?user=name` to walk that explorer next to today's relic. Shared results are printed to the server log instead of posted. Open `http://localhost:5173/recap.html` to see the map post for the current week; the simulated explorers get stand-in Snoovatars.
 
 ### Play on Reddit
 
