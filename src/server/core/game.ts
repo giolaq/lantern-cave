@@ -569,36 +569,38 @@ export const takeSteps = async (
     }
   }
 
-  scoreGain += settleDeeds(date, s, events);
+  if (confirmedSteps > 0) {
+    scoreGain += settleDeeds(date, s, events);
 
-  const writes: Promise<unknown>[] = [
-    saveDay(store, date, player.id, s),
-    markPlayed(store, date, player, nowMs),
-  ];
-  const lifeKey = keys.life(player.id);
-  const walkedFree = confirmedSteps > trodNew.length;
-  if (walkedFree) writes.push(store.hSet(lifeKey, { freeTrail: 'walked' }));
-  if (trodNew.length > 0) {
-    writes.push(
-      store.hIncrBy(lifeKey, 'tiles', trodNew.length).then(async (total) => {
-        if (total === trodNew.length && !walkedFree) {
-          // First dark walk. Preserve a free lesson already learned on another walk.
-          await store.hSetNX(lifeKey, 'freeTrail', 'unseen');
-        }
-      })
-    );
+    const writes: Promise<unknown>[] = [
+      saveDay(store, date, player.id, s),
+      markPlayed(store, date, player, nowMs),
+    ];
+    const lifeKey = keys.life(player.id);
+    const walkedFree = confirmedSteps > trodNew.length;
+    if (walkedFree) writes.push(store.hSet(lifeKey, { freeTrail: 'walked' }));
+    if (trodNew.length > 0) {
+      writes.push(
+        store.hIncrBy(lifeKey, 'tiles', trodNew.length).then(async (total) => {
+          if (total === trodNew.length && !walkedFree) {
+            // First dark walk. Preserve a free lesson already learned on another walk.
+            await store.hSetNX(lifeKey, 'freeTrail', 'unseen');
+          }
+        })
+      );
+    }
+    if (scoreGain > 0)
+      writes.push(store.zIncrBy(keys.leaders(date.week), player.id, scoreGain));
+    if (trodNew.length > 0) {
+      writes.push(
+        store.hSet(
+          keys.fresh(date.week, date.dayNum),
+          Object.fromEntries(trodNew.map((i) => [String(i), '1']))
+        )
+      );
+    }
+    await Promise.all(writes);
   }
-  if (scoreGain > 0)
-    writes.push(store.zIncrBy(keys.leaders(date.week), player.id, scoreGain));
-  if (trodNew.length > 0) {
-    writes.push(
-      store.hSet(
-        keys.fresh(date.week, date.dayNum),
-        Object.fromEntries(trodNew.map((i) => [String(i), '1']))
-      )
-    );
-  }
-  await Promise.all(writes);
 
   const seen = revealAround([...trodNew, s.pos]);
   const [items, signs] = await Promise.all([

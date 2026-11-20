@@ -8,6 +8,7 @@ import {
   generateCave,
   idxX,
   idxY,
+  isAdjacent,
   regionOf,
   toIdx,
 } from '../../shared/cave.ts';
@@ -152,6 +153,23 @@ test('the calendar starts expeditions on Monday UTC', () => {
   assert.equal(caveDate(MONDAY + 6 * DAY).week, monday.week);
   assert.equal(caveDate(MONDAY + 7 * DAY).week, monday.week + 1);
   assert.equal(monday.msToReset, DAY / 2);
+});
+
+test('walks with no accepted steps leave an untouched descent unstarted', async () => {
+  const store = createMemoryStore();
+  const session = await getSession(store, ada, MONDAY);
+  for (const path of [[], [-1], [session.pos]]) {
+    const step = await takeSteps(store, ada, path, MONDAY);
+    assert.equal(step.pos, session.pos);
+    assert.equal(step.light, session.light);
+    assert.deepEqual(step.events, []);
+    assert.deepEqual(step.trodNew, []);
+    assert.deepEqual(await getSession(store, ada, MONDAY), session);
+    await assert.rejects(
+      claimShare(store, ada, MONDAY),
+      /Explore a little first/
+    );
+  }
 });
 
 test('light only burns in the dark', async () => {
@@ -321,10 +339,18 @@ test('finding the relic scores once and streaks carry over days', async () => {
   assert.equal(tuesday.maxLight, BASE_LIGHT);
   assert.equal(tuesday.pos, cave.entries[1]);
   assert.equal(tuesday.streak, 1);
-  await takeSteps(store, ada, [], MONDAY + DAY);
+  const takeFirstStep = async (time: number) => {
+    const session = await getSession(store, ada, time);
+    const neighbor = session.tiles.floor.find((tile) =>
+      isAdjacent(session.pos, tile)
+    );
+    assert.ok(neighbor !== undefined);
+    await takeSteps(store, ada, [neighbor], time);
+  };
+  await takeFirstStep(MONDAY + DAY);
   assert.equal((await getResult(store, ada, MONDAY + DAY)).streak, 2);
   // Skip a day and the streak resets.
-  await takeSteps(store, ada, [], MONDAY + 3 * DAY);
+  await takeFirstStep(MONDAY + 3 * DAY);
   assert.equal((await getResult(store, ada, MONDAY + 3 * DAY)).streak, 1);
 });
 

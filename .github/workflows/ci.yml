@@ -27,6 +27,8 @@ jobs:
       - run: npm ci
       - run: npm run test:types
       - run: npm run test:unit
+      - name: Verify participation through the production step handler
+        run: node --experimental-test-module-mocks tools/check-step-participation.mjs
       - name: Rehearse the saved demo through daily and Monday rollovers
         run: node --experimental-test-module-mocks tools/check-demo-path.mjs
       - run: npm run build
