@@ -14,6 +14,11 @@ export async function checkGuestSign(previewUrl, readDOM) {
   assert.ok(sign && !/\bhidden\b/.test(sign), 'guests can read a nearby sign');
   assert.match(dom, /u\/signwriter · 0 kindles/);
   assert.match(dom, /“Relic this way”/);
+  assert.match(
+    dom,
+    /<button[^>]*id="next-sign"[^>]*hidden[^>]*>/,
+    'one sign needs no picker'
+  );
   assert.ok(kindle && /\bhidden\b/.test(kindle), 'guest sees no kindle action');
   console.log('Guest entrance sign readable, with kindling unavailable.');
 }

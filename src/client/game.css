@@ -627,6 +627,20 @@ body {
   display: none;
 }
 
+.next-sign {
+  margin-top: 4px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--warm);
+}
+
+.sign-text {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
 .sign-phrase {
   font: italic 16px/1.25 var(--serif);
 }

@@ -54,8 +54,13 @@
 
     <div class="sign-card" id="sign-card" hidden>
       <div class="sign-text">
-        <div class="sign-phrase" id="sign-phrase"></div>
-        <div class="sign-by" id="sign-by"></div>
+        <div aria-live="polite" aria-atomic="true">
+          <div class="sign-phrase" id="sign-phrase"></div>
+          <div class="sign-by" id="sign-by"></div>
+        </div>
+        <button class="btn next-sign" id="next-sign" type="button" hidden>
+          Next sign
+        </button>
       </div>
       <button class="btn btn-kindle" id="kindle-btn" type="button">
         Kindle

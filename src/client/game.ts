@@ -64,6 +64,7 @@ const deedsEl = el<HTMLButtonElement>('deeds');
 const deedListEl = el('deed-list');
 const signCardEl = el('sign-card');
 const kindleBtn = el<HTMLButtonElement>('kindle-btn');
+const nextSignBtn = el<HTMLButtonElement>('next-sign');
 const signSheetEl = el<HTMLDialogElement>('sign-sheet');
 const shareBtn = el<HTMLButtonElement>('share-btn');
 const helpEl = el<HTMLDialogElement>('help');
@@ -266,18 +267,22 @@ const currentTip = (): string => {
   return 'Relic found. Spend the rest of your light on the map.';
 };
 
-/** The sign on this tile or right next to it, if there is one. */
-const signNear = (): SignView | null => {
+let selectedSign: number | null = null;
+let kindlePending = false;
+
+/** Underfoot first, then each reachable neighbour in stable compass order. */
+const nearbySigns = (): SignView[] => {
+  const nearby: SignView[] = [];
   const here = signs.get(pos);
-  if (here) return here;
+  if (here) nearby.push(here);
   for (const [dx, dy] of NEIGHBOURS) {
     const x = idxX(pos) + dx;
     const y = idxY(pos) + dy;
     if (x < 0 || y < 0 || x >= CAVE_W || y >= CAVE_H) continue;
-    const s = signs.get(toIdx(x, y));
-    if (s) return s;
+    const sign = signs.get(toIdx(x, y));
+    if (sign) nearby.push(sign);
   }
-  return null;
+  return nearby;
 };
 
 const renderDeeds = (popId?: string): void => {
@@ -326,19 +331,26 @@ const refreshHud = (bump = false): void => {
   endBtn.hidden = !session.loggedIn;
   deedsEl.hidden = !session.loggedIn;
 
-  const near = busy ? null : signNear();
+  const nearby = busy ? [] : nearbySigns();
+  const index = Math.max(
+    0,
+    nearby.findIndex((sign) => sign.idx === selectedSign)
+  );
+  const near = nearby[index];
   signBtn.hidden = !session.loggedIn || !canSign || signs.has(pos) || busy;
-  signCardEl.hidden = near === null || signSheetEl.open;
+  signCardEl.hidden = !near || signSheetEl.open;
   if (near) {
+    selectedSign = near.idx;
+    nextSignBtn.hidden = nearby.length < 2;
+    nextSignBtn.textContent = `Next sign · ${index + 1}/${nearby.length}`;
     el('sign-phrase').textContent = `“${SIGN_PHRASES[near.phrase] ?? '…'}”`;
     const warmth = near.kindles === 1 ? '1 kindle' : `${near.kindles} kindles`;
     el('sign-by').textContent = near.mine
       ? `Your sign · ${warmth}`
       : `u/${near.by} · ${warmth}`;
     kindleBtn.hidden = !session.loggedIn || near.mine;
-    kindleBtn.disabled = kindleBtn.hidden || near.kindled;
+    kindleBtn.disabled = kindleBtn.hidden || near.kindled || kindlePending;
     kindleBtn.textContent = near.kindled ? 'Kindled' : 'Kindle · +1 light';
-    kindleBtn.dataset.idx = String(near.idx);
   }
 };
 
@@ -573,10 +585,20 @@ el('sign-cancel').addEventListener('click', () => {
   signSheetEl.close();
 });
 
+nextSignBtn.addEventListener('click', () => {
+  const nearby = nearbySigns();
+  if (nearby.length < 2) return;
+  const index = nearby.findIndex((sign) => sign.idx === selectedSign);
+  selectedSign = nearby[(index + 1) % nearby.length]?.idx ?? null;
+  refreshHud();
+});
+
 kindleBtn.addEventListener('click', async () => {
-  const idx = Number(kindleBtn.dataset.idx);
+  const idx = selectedSign;
+  if (idx === null || kindlePending) return;
   const sign = signs.get(idx);
   if (!session?.loggedIn || !sign || sign.mine || sign.kindled) return;
+  kindlePending = true;
   kindleBtn.disabled = true;
   try {
     const out = await call<KindleResponse>('/api/kindle', { idx });
@@ -585,8 +607,10 @@ kindleBtn.addEventListener('click', async () => {
     burst(idx, GOLD, 16, 0.9);
     sfx.kindle();
     float(idx, '+1 light');
+    kindlePending = false;
     refreshHud(true);
   } catch (error) {
+    kindlePending = false;
     toast(error instanceof Error ? error.message : 'The spark did not catch.');
     refreshHud();
   }
