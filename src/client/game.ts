@@ -335,8 +335,8 @@ const refreshHud = (bump = false): void => {
     el('sign-by').textContent = near.mine
       ? `Your sign · ${warmth}`
       : `u/${near.by} · ${warmth}`;
-    kindleBtn.hidden = near.mine;
-    kindleBtn.disabled = near.kindled;
+    kindleBtn.hidden = !session.loggedIn || near.mine;
+    kindleBtn.disabled = kindleBtn.hidden || near.kindled;
     kindleBtn.textContent = near.kindled ? 'Kindled' : 'Kindle · +1 light';
     kindleBtn.dataset.idx = String(near.idx);
   }
@@ -571,7 +571,7 @@ el('sign-cancel').addEventListener('click', () => {
 kindleBtn.addEventListener('click', async () => {
   const idx = Number(kindleBtn.dataset.idx);
   const sign = signs.get(idx);
-  if (!sign || sign.kindled) return;
+  if (!session?.loggedIn || !sign || sign.mine || sign.kindled) return;
   kindleBtn.disabled = true;
   try {
     const out = await call<KindleResponse>('/api/kindle', { idx });
