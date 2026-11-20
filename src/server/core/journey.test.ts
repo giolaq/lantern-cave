@@ -8,32 +8,40 @@ import {
   makeConfig,
   MOCK_HEADERS,
 } from '@devvit/shared-types/test/index.js';
-import { caveDate } from '../../shared/cave.ts';
+import { caveDate, isAdjacent } from '../../shared/cave.ts';
 import {
   isJourneyReport,
   type JourneyCheckpoint,
 } from '../../shared/journey.ts';
 import { journey } from '../routes/journey.ts';
-import { keys } from './game.ts';
+import { getSession, keys, placeSign, takeSteps } from './game.ts';
 import { createMemoryStore } from './store.ts';
 import { recordCheckpoint } from './journey.ts';
 
 const now = Date.UTC(2026, 10, 18, 12);
 const { dayNum, week, dayIdx } = caveDate(now);
 const user = 't2_tester';
+const DAY = 86_400_000;
 const stored = () => {
-  const values = new Map<string, string>();
+  const values = new Map<string, { value: string; expires: number }>();
+  let clock = now;
   return {
     ...createMemoryStore(),
-    get: async (key: string) => values.get(key),
+    advanceTo: (time: number) => {
+      clock = time;
+    },
+    get: async (key: string) => {
+      const row = values.get(key);
+      return row && row.expires > clock ? row.value : undefined;
+    },
     set: async (
       key: string,
       value: string,
       options: { nx?: boolean; expiration: Date }
     ) => {
-      assert.equal(options.expiration.getTime(), Date.UTC(2026, 10, 19));
-      if (options.nx && values.has(key)) return '';
-      values.set(key, value);
+      const row = values.get(key);
+      if (options.nx && row && row.expires > clock) return '';
+      values.set(key, { value, expires: options.expiration.getTime() });
       return 'OK';
     },
   };
@@ -58,7 +66,9 @@ test('a returning explorer records one daily journey through the real SDK and a 
       tiles: '0',
       light: '30',
     });
-    await store.zAdd(keys.explorers(dayNum - 1), { member: user, score: 1 });
+    await store.set(keys.journey(dayNum - 1, user), 'previous-journey', {
+      expiration: new Date(now + DAY),
+    });
     await Promise.all([record('walk'), record('walk')]);
     await record('light');
     await record('result');
@@ -87,6 +97,48 @@ test('a returning explorer records one daily journey through the real SDK and a 
       ['first_light_spent']
     );
     assert.equal(mock.getJourneys()[0]?.endRequest?.complete, true);
+  });
+});
+
+test('placing a sign alone cannot enter the previous-day cohort; consecutive recorded walks count once', async () => {
+  const store = stored();
+  const mock = new TelemetryMock();
+  installGlobalConfig(
+    makeConfig({
+      plugins: { 'devvit.plugin.telemetry.TelemetryPlugin': mock.plugin },
+    })
+  );
+  const reportWalk = async (time: number) => {
+    store.advanceTo(time);
+    const date = caveDate(time);
+    const explorer = { id: user, name: 'tester' };
+    const session = await getSession(store, explorer, time);
+    const next = session.tiles.floor.find((tile) =>
+      isAdjacent(session.pos, tile)
+    );
+    assert.ok(next !== undefined);
+    assert.equal((await takeSteps(store, explorer, [next], time)).pos, next);
+    const report = {
+      week: date.week,
+      dayIdx: date.dayIdx,
+      checkpoint: 'walk',
+    } as const;
+    await Promise.all([
+      recordCheckpoint(store, telemetry, user, report, time),
+      recordCheckpoint(store, telemetry, user, report, time),
+    ]);
+  };
+  await runWithContext(Context(MOCK_HEADERS), async () => {
+    await placeSign(store, { id: user, name: 'tester' }, 0, now);
+    assert.ok(await store.zScore(keys.explorers(dayNum), user));
+    await reportWalk(now + DAY);
+    await reportWalk(now + 2 * DAY);
+    await reportWalk(now + 4 * DAY);
+    assert.deepEqual(
+      mock.getJourneys().map((j) => j.interactionEvents.map((e) => e.action)),
+      [[], ['next_day_return'], []]
+    );
+    assert.equal(await store.get(keys.journey(dayNum + 1, user)), undefined);
   });
 });
 

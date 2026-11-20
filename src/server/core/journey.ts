@@ -4,7 +4,7 @@ import { caveDate } from '../../shared/cave.ts';
 import { keys } from './game.ts';
 import type { Store } from './store.ts';
 
-type JourneyStore = Pick<Store, 'hGet' | 'zScore'> & {
+type JourneyStore = Pick<Store, 'hGet'> & {
   get(key: string): Promise<string | undefined>;
   set(
     key: string,
@@ -54,10 +54,11 @@ export const recordCheckpoint = async (
         receipt.status !== 'JOURNEY_RECEIPT_DENIED_DUPLICATE')
     )
       return;
-    await store.set(key, journeyId, { expiration });
-    if (
-      (await store.zScore(keys.explorers(day.dayNum - 1), user)) !== undefined
-    ) {
+    // Tomorrow's return count uses the same population as today's start count.
+    await store.set(key, journeyId, {
+      expiration: new Date(expiration.getTime() + 86_400_000),
+    });
+    if (await store.get(keys.journey(day.dayNum - 1, user))) {
       await sink.journeyInteraction({
         journeyId,
         action: 'next_day_return',
