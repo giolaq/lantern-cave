@@ -1,4 +1,4 @@
-/** Render the built game in headless Chrome with both motion preferences. */
+/** Check motion and keyboard overlays in the built game using headless Chrome. */
 import assert from 'node:assert/strict';
 import { execFile, spawn } from 'node:child_process';
 import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
@@ -43,6 +43,26 @@ try {
       const still = first === canvas.toDataURL();
       const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
       document.body.dataset.motionCheck = [reduced, still].join(',');
+
+      const get = id => document.getElementById(id);
+      const sign = get('sign-sheet');
+      get('sign-btn').click();
+      const phraseFocused = get('phrases').contains(document.activeElement);
+      get('sound-btn').focus();
+      const mapInert = sign.contains(document.activeElement);
+      get('sign-cancel').click();
+      await new Promise(resolve => sign.addEventListener('close', resolve, {once:true}));
+      const signRestored = document.activeElement === get('sign-btn');
+
+      get('help-btn').click();
+      const arrowsAvailable = get('help-close').dispatchEvent(
+        new KeyboardEvent('keydown', {key:'ArrowDown', bubbles:true, cancelable:true})
+      );
+      get('help-close').click();
+      await new Promise(resolve => get('help').addEventListener('close', resolve, {once:true}));
+      document.body.dataset.overlayCheck = [
+        phraseFocused, mapInert, signRestored, arrowsAvailable, document.activeElement === get('help-btn')
+      ].every(Boolean);
     }
     window.addEventListener('load', sample);
   </script>`;
@@ -66,8 +86,14 @@ try {
       stdout.includes(`data-motion-check="${reduced},${reduced}"`),
       `idle map must ${reduced ? 'remain still' : 'animate'}`
     );
+    assert.ok(
+      stdout.includes('data-overlay-check="true"'),
+      'dialog focus and arrow keys'
+    );
   }
-  console.log('Idle canvas verified with and without reduced motion.');
+  console.log(
+    'Idle canvas and keyboard overlays verified with both motion preferences.'
+  );
 } finally {
   preview.kill();
   await rm(fixture, { force: true });
