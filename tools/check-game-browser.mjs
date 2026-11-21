@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict';
 import { checkNearbySigns } from './check-nearby-signs.mjs';
 import { checkGuestSign } from './check-guest-sign.mjs';
+import { checkLightHud } from './check-light-hud.mjs';
 import { execFile, spawn } from 'node:child_process';
 import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { isAdjacent } from '../src/shared/cave.ts';
@@ -160,6 +161,7 @@ try {
     );
   }
   await checkLostWalk(url, readDOM);
+  await checkLightHud(readDOM);
   await checkGuestSign(url, readDOM);
   await checkNearbySigns(url, readDOM);
   console.log(
