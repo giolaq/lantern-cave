@@ -1,5 +1,6 @@
 /** Check motion and keyboard overlays in the built game using headless Chrome. */
 import assert from 'node:assert/strict';
+import { checkSplashCard } from './check-splash-card.mjs';
 import { checkNearbySigns } from './check-nearby-signs.mjs';
 import { checkGuestSign } from './check-guest-sign.mjs';
 import { execFile, spawn } from 'node:child_process';
@@ -116,6 +117,7 @@ try {
     );
     return stdout;
   };
+  await checkSplashCard(readDOM);
   const emptyRecap = await readDOM('/recap-check.html', true);
   assert.ok(
     emptyRecap.includes('data-region-check="empty"'),
