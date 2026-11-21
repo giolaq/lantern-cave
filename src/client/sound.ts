@@ -158,15 +158,15 @@ type Kit = {
 const caveNote = scale(392, PENTATONIC);
 const CAVE: Kit = {
   step: (d) => {
-    noise(d, 0.08, 0.55, 700);
-    tone(110, d, 0.08, 0.18, 'sine', 70);
+    noise(d, 0.08, 0.275, 700);
+    tone(110, d, 0.08, 0.09, 'sine', 70);
   },
   lit: (n, d) => {
-    noise(d, 0.06, 0.3, 900);
-    tone(caveNote(n), d, 0.38, 0.34, 'triangle');
-    tone(caveNote(n) * 2, d, 0.2, 0.1);
+    noise(d, 0.06, 0.15, 900);
+    tone(caveNote(n), d, 0.38, 0.17, 'triangle');
+    tone(caveNote(n) * 2, d, 0.2, 0.05);
     // The cave answers a moment later.
-    tone(caveNote(n), d + 0.19, 0.32, 0.09, 'triangle');
+    tone(caveNote(n), d + 0.19, 0.32, 0.045, 'triangle');
   },
   flask: () => {
     [0, 4, 7, 12].forEach((s, n) =>
@@ -202,14 +202,14 @@ const chirp = (d: number, from: number, to: number, volume = 0.22): void =>
   tone(from, d, 0.09, volume, 'sine', to);
 const FOREST: Kit = {
   step: (d) => {
-    noise(d, 0.07, 0.6, 2600, 'bandpass');
-    noise(d, 0.05, 0.3, 500);
+    noise(d, 0.07, 0.3, 2600, 'bandpass');
+    noise(d, 0.05, 0.15, 500);
   },
   lit: (n, d) => {
-    tone(forestNote(n), d, 0.32, 0.4);
+    tone(forestNote(n), d, 0.32, 0.2);
     // The mallet's knock on the wooden bar.
-    tone(forestNote(n) * 4, d, 0.04, 0.08);
-    noise(d, 0.04, 0.25, 2200, 'bandpass');
+    tone(forestNote(n) * 4, d, 0.04, 0.04);
+    noise(d, 0.04, 0.125, 2200, 'bandpass');
   },
   flask: () => {
     // Bubbles rising in the oil.
@@ -248,13 +248,13 @@ const FOREST: Kit = {
 const neonNote = scale(220, MINOR);
 const NEON: Kit = {
   step: (d) => {
-    tone(1800, d, 0.025, 0.12, 'square');
-    noise(d, 0.04, 0.3, 6000, 'highpass');
+    tone(1800, d, 0.025, 0.06, 'square');
+    noise(d, 0.04, 0.15, 6000, 'highpass');
   },
   lit: (n, d) => {
-    tone(neonNote(n), d, 0.16, 0.16, 'square');
-    tone(neonNote(n) / 2, d, 0.22, 0.12, 'sawtooth');
-    tone(neonNote(n) * 2, d + 0.06, 0.08, 0.06, 'square');
+    tone(neonNote(n), d, 0.16, 0.08, 'square');
+    tone(neonNote(n) / 2, d, 0.22, 0.06, 'sawtooth');
+    tone(neonNote(n) * 2, d + 0.06, 0.08, 0.03, 'square');
   },
   flask: () => {
     [0, 3, 7, 12, 15, 19, 24, 27].forEach((s, n) =>
