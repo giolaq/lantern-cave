@@ -32,8 +32,7 @@ body {
   min-height: 100%;
   padding: 22px;
   text-align: center;
-  background:
-    radial-gradient(ellipse at 50% 30%, #282016, transparent 54%),
+  background: radial-gradient(ellipse at 50% 30%, #282016, transparent 54%),
     linear-gradient(0deg, var(--shadow) -70%, var(--bg) 45%);
 }
 
