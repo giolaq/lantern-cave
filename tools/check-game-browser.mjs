@@ -9,6 +9,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createInterface } from 'node:readline';
 import { promisify } from 'node:util';
+import { checkMobileFooter } from './check-mobile-footer.mjs';
 import { checkLostWalk } from './check-lost-walk.mjs';
 
 const run = promisify(execFile);
@@ -129,6 +130,7 @@ try {
     body: JSON.stringify({ path: [tile] }),
   });
   assert.equal(step.status, 200);
+  await checkMobileFooter(readDOM);
   const partialRecap = await readDOM('/recap-check.html', true);
   assert.ok(
     partialRecap.includes('data-region-check="partial"'),

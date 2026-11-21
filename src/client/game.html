@@ -52,21 +52,6 @@
 
     <div class="toast" id="toast" role="status"></div>
 
-    <div class="sign-card" id="sign-card" hidden>
-      <div class="sign-text">
-        <div aria-live="polite" aria-atomic="true">
-          <div class="sign-phrase" id="sign-phrase"></div>
-          <div class="sign-by" id="sign-by"></div>
-        </div>
-        <button class="btn next-sign" id="next-sign" type="button" hidden>
-          Next sign
-        </button>
-      </div>
-      <button class="btn btn-kindle" id="kindle-btn" type="button">
-        Kindle
-      </button>
-    </div>
-
     <dialog class="sheet" id="sign-sheet" aria-label="Leave a sign">
       <div class="sheet-title">Leave a sign here for other explorers</div>
       <div class="phrases" id="phrases"></div>
@@ -74,6 +59,20 @@
     </dialog>
 
     <footer class="hud hud-bottom">
+      <div class="sign-card" id="sign-card" hidden>
+        <div class="sign-text">
+          <div aria-live="polite" aria-atomic="true">
+            <div class="sign-phrase" id="sign-phrase"></div>
+            <div class="sign-by" id="sign-by"></div>
+          </div>
+          <button class="btn next-sign" id="next-sign" type="button" hidden>
+            Next sign
+          </button>
+        </div>
+        <button class="btn btn-kindle" id="kindle-btn" type="button">
+          Kindle
+        </button>
+      </div>
       <div class="tip" id="tip" aria-live="polite"></div>
       <button class="btn" id="retry-btn" type="button" hidden>Try again</button>
       <button

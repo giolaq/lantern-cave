@@ -607,6 +607,7 @@ body {
 }
 
 .sign-card {
+  pointer-events: auto;
   position: fixed;
   left: 50%;
   bottom: calc(78px + env(safe-area-inset-bottom));
@@ -713,6 +714,30 @@ dialog::backdrop {
 .title-row #title-next {
   color: var(--ink-dim);
   font-size: 12px;
+}
+
+/* A walking hint needs a full line above the controls on narrow screens. */
+@media (max-width: 480px) {
+  .hud-bottom {
+    flex-wrap: wrap;
+    justify-content: flex-start;
+    gap: 8px;
+    padding-top: 14px;
+  }
+
+  .hud-bottom .tip {
+    flex: 0 0 100%;
+    overflow-wrap: anywhere;
+  }
+
+  .hud-bottom #end-btn {
+    margin-left: auto;
+  }
+
+  .hud-bottom .sign-card {
+    position: absolute;
+    bottom: 100%;
+  }
 }
 
 /* Small phones: tighter HUD so the cave keeps most of the screen. */
