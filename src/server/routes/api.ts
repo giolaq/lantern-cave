@@ -226,8 +226,10 @@ api.post('/share', async (c) => {
     const player = await currentPlayer();
     if (!player.id)
       return c.json(fail('Log in to Reddit to post your result.'), 401);
-    if (!context.postId)
+    if (!context.postId) {
+      console.warn('share refused: no postId in context');
       return c.json(fail('Open the game from its post to share.'), 400);
+    }
     const who = { id: player.id, name: player.name };
     const now = Date.now();
     const todayId = await dailyPostId(redis, now);
@@ -245,14 +247,22 @@ api.post('/share', async (c) => {
       );
     const text = await claimShare(redis, who, now);
     try {
-      await reddit.submitComment({ id: context.postId, text, runAs: 'USER' });
+      const comment = await reddit.submitComment({
+        id: context.postId,
+        text,
+        runAs: 'USER',
+      });
+      console.log(`share posted ${comment.id} on ${context.postId}`);
     } catch (error) {
       await releaseShare(redis, who, now);
       throw error;
     }
     return c.json<ShareResponse>({ type: 'share', text });
   } catch (error) {
-    if (error instanceof GameError) return c.json(fail(error.message), 400);
+    if (error instanceof GameError) {
+      console.warn(`share refused: ${error.message}`);
+      return c.json(fail(error.message), 400);
+    }
     console.error('share failed', error);
     return c.json(fail('Could not post your result. Try again.'), 500);
   }
