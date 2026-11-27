@@ -22,44 +22,118 @@ body {
 }
 
 .splash {
+  --stone: #4c5667;
+  --shadow: #222a38;
   position: relative;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  height: 100%;
-  padding: 18px 22px;
+  min-height: 100%;
+  padding: 22px;
   text-align: center;
-  overflow: hidden;
-  background: radial-gradient(
-      60% 46% at 50% 30%,
-      rgba(242, 176, 74, 0.2),
-      rgba(242, 176, 74, 0) 70%
-    ),
-    radial-gradient(120% 80% at 50% 120%, #141b2b, rgba(6, 8, 13, 0) 60%);
+  background: radial-gradient(ellipse at 50% 30%, #282016, transparent 54%),
+    linear-gradient(0deg, var(--shadow) -70%, var(--bg) 45%);
 }
 
-.glow {
-  width: 54px;
-  height: 54px;
-  margin-bottom: 10px;
-  border-radius: 50%;
-  background: radial-gradient(
-    circle,
-    rgba(255, 200, 110, 0.5),
-    rgba(255, 200, 110, 0) 70%
+/* The arch frames the lamp. Both strata share a silhouette, offset into depth. */
+.entrance {
+  position: relative;
+  width: min(100%, 420px);
+  height: clamp(62px, 16vh, 106px);
+  margin-bottom: 14px;
+  pointer-events: none;
+  background: radial-gradient(ellipse at 50% 68%, #80502370, transparent 38%);
+}
+
+.entrance::before,
+.entrance::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    110deg,
+    transparent,
+    var(--stone) 26%,
+    var(--stone) 72%,
+    transparent
   );
+  clip-path: polygon(
+    0 90%,
+    8% 51%,
+    17% 40%,
+    22% 20%,
+    33% 11%,
+    42% 14%,
+    53% 1%,
+    65% 9%,
+    69% 5%,
+    79% 19%,
+    85% 39%,
+    90% 45%,
+    100% 92%,
+    90% 76%,
+    81% 66%,
+    77% 48%,
+    69% 34%,
+    66% 53%,
+    64% 32%,
+    59% 24%,
+    49% 26%,
+    40% 32%,
+    37% 48%,
+    35% 37%,
+    28% 49%,
+    20% 78%,
+    9% 83%
+  );
+}
+
+.entrance::after {
+  background: linear-gradient(
+    110deg,
+    transparent,
+    var(--shadow) 24%,
+    var(--shadow) 74%,
+    transparent
+  );
+  transform: scale(1.05, 1.1) translateY(-6%);
+}
+
+.lantern {
+  position: absolute;
+  z-index: 1;
+  left: calc(50% - 9px);
+  top: 56%;
+  width: 18px;
+  height: 22px;
   display: grid;
   place-items: center;
-  animation: breathe 2.6s ease-in-out infinite;
+  border: 2px solid #cd9f5e;
+  border-block: 3px solid #dbbc82;
+  border-radius: 4px 4px 6px 6px;
+  background: #6a411f;
+  box-shadow: 0 0 16px 5px #f4ae4f55;
+}
+
+.lantern::before {
+  content: '';
+  position: absolute;
+  bottom: 100%;
+  left: calc(50% - 1px);
+  width: 2px;
+  height: clamp(24px, 5.6vh, 38px);
+  background: linear-gradient(var(--shadow), #ad8859);
 }
 
 .flame {
-  width: 16px;
-  height: 16px;
+  width: 7px;
+  height: 9px;
   border-radius: 50% 50% 50% 0;
-  transform: rotate(-45deg);
-  background: linear-gradient(135deg, #fff1c4, var(--warm));
+  rotate: -45deg;
+  background: #fff1c4;
+  box-shadow: 0 0 7px var(--warm);
+  animation: breathe 2.6s ease-in-out infinite;
 }
 
 .kicker,
@@ -140,21 +214,42 @@ body {
 
 /* Today's theme tints the post card: green for the forest, neon violet for the city. */
 [data-theme='forest'] .splash {
-  background: radial-gradient(
-      60% 46% at 50% 30%,
-      rgba(242, 176, 74, 0.18),
-      rgba(242, 176, 74, 0) 70%
-    ),
-    radial-gradient(120% 80% at 50% 120%, #12301f, rgba(6, 8, 13, 0) 60%);
+  --stone: #56715e;
+  --shadow: #283b32;
 }
 
 [data-theme='neon'] .splash {
-  background: radial-gradient(
-      60% 46% at 50% 30%,
-      rgba(255, 61, 240, 0.16),
-      rgba(255, 61, 240, 0) 70%
-    ),
-    radial-gradient(120% 80% at 50% 120%, #2a0f4a, rgba(6, 8, 13, 0) 60%);
+  --stone: #75618e;
+  --shadow: #392a4c;
+}
+
+@media (max-height: 440px) {
+  .splash {
+    padding: 10px 18px;
+  }
+
+  .entrance {
+    height: 48px;
+    width: min(100%, 240px);
+    margin-bottom: 4px;
+  }
+
+  .lantern::before {
+    height: 16px;
+  }
+
+  .title {
+    font-size: 32px;
+  }
+
+  .blurb,
+  .mapped {
+    margin-bottom: 8px;
+  }
+
+  .you {
+    margin-top: 6px;
+  }
 }
 
 @keyframes breathe {
