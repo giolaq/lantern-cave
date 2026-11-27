@@ -193,6 +193,8 @@ body {
     opacity 0.2s,
     transform 0.2s;
   pointer-events: none;
+  /* Above the result and help cards, so errors on them are seen. */
+  z-index: 10;
 }
 
 .toast.show {
