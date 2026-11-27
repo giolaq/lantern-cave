@@ -52,6 +52,8 @@ const canvas = el<HTMLCanvasElement>('cave');
 const ctx = canvas.getContext('2d') as CanvasRenderingContext2D;
 const regionEl = el('region');
 const dayEl = el('day');
+const lightEl = el('light');
+const lightLabelEl = el('light-label');
 const lightNumEl = el('light-num');
 const lightFillEl = el('light-fill');
 const tipEl = el('tip');
@@ -317,6 +319,15 @@ const refreshHud = (bump = false): void => {
     session.community.explorersToday
   } exploring`;
   reportCheckpoint(session, 'entry');
+  const low = session.loggedIn && light > 0 && light <= 5;
+  const spent = session.loggedIn && light <= 0;
+  lightEl.classList.toggle('low', low);
+  lightEl.classList.toggle('empty', spent);
+  lightLabelEl.textContent = spent
+    ? 'Light empty'
+    : low
+    ? 'Low light'
+    : 'Light';
   lightNumEl.textContent = String(light);
   lightFillEl.style.width = `${Math.min(100, (light / maxLight) * 100)}%`;
   if (bump) {
@@ -325,7 +336,6 @@ const refreshHud = (bump = false): void => {
     lightNumEl.classList.add('bump');
   }
   tipEl.textContent = currentTip();
-  const spent = session.loggedIn && light <= 0;
   endBtn.textContent = spent ? 'See today’s result' : 'View progress';
   endBtn.classList.toggle('ready', spent);
   endBtn.hidden = !session.loggedIn;
@@ -1001,16 +1011,14 @@ window.addEventListener('keydown', (event) => {
 });
 
 let taps: number[] = [];
-el('light-num')
-  .closest('.light')
-  ?.addEventListener('click', () => {
-    const now = performance.now();
-    taps = [...taps.filter((t) => now - t < 2000), now];
-    if (taps.length >= 5) {
-      taps = [];
-      void refill();
-    }
-  });
+lightEl.addEventListener('click', () => {
+  const now = performance.now();
+  taps = [...taps.filter((t) => now - t < 2000), now];
+  if (taps.length >= 5) {
+    taps = [];
+    void refill();
+  }
+});
 
 // ---- Theme cheat ------------------------------------------------------------
 // Type "biome" on a keyboard, or tap the region name five times quickly, to try
