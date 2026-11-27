@@ -1,0 +1,36 @@
+---
+title: Agent-Orchestrated Development Rules
+tags: [agents, workflow, review]
+---
+
+# Agent Rules for Lantern Cave
+
+If you are a Cursor agent working on this repository, read `AGENTS.md` at the repository root for the complete operating manual.
+
+This rule file makes the agent rules discoverable to Cursor. The canonical rules are in `AGENTS.md`.
+
+## Quick Reference
+
+- **Operating rule:** For anything beyond a short question, create an acceptance test, implement with proof, open a PR, and report back. Never merge.
+- **Blast radius:** Classify every change as GREEN (safe), YELLOW (needs testing), or RED (human review required).
+  - GREEN: docs, tests, comments, non-critical UI tweaks
+  - YELLOW: new APIs, client features, game logic, schema changes
+  - RED: payments, auth, data loss, score calculation, production config
+- **Review levels:** Human (required for RED), AI Level 1/2/3 (for GREEN/YELLOW with increasing test depth)
+- **Stack climbing:** Move every correction upward — code, then lint/test, then rules file, review last.
+- **Constraints:** Sandboxes, scoped credentials, no merge rights, no shared secrets, branch protection enforced.
+
+## Repository-Specific Rules
+
+- TypeScript: never use `any`, prefer `unknown`, use strict mode
+- Testing: add tests to `src/server/core/*.test.ts`, use `createMemoryStore()` for isolation
+- Redis keys: use existing patterns, document new ones in README
+- API contracts: defined in `src/shared/api.ts`, changes affect both client and server
+- Dependencies: require owner approval before adding new ones
+
+See `AGENTS.md` for the full handoff loop, detailed blast-radius classification, and examples.
+
+---
+
+**Owner:** Giovanni Laquidara (@giolaq)  
+**Source:** `AGENTS.md`

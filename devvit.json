@@ -23,6 +23,7 @@
   },
   "permissions": {
     "redis": true,
+    "journeys": true,
     "reddit": {
       "enable": true,
       "scope": "user",

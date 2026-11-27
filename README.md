@@ -12,7 +12,7 @@ A daily game for Reddit, built on Devvit Web. Everyone in the subreddit explores
 6. Each day has three **deeds**: find the relic, plus two that rotate (light 20 tiles, pick up a flask, reach the bottom of the region, leave a sign). The diamonds under the region name track them.
 7. Leave one **sign** a day from a fixed list of phrases ("Relic this way", "Dead end"...). Other explorers can **kindle** it: they get +1 light, you get score.
 8. Other explorers show up on the map as their Snoovatars, standing where they stopped today. Walking someone's trail tells you whose it is.
-9. When your light runs out, or when you tap **End descent**, you get the day's result: tiles you lit, deeds, streak, weekly rank, your all-time rank title, and how much of the cave the community has mapped. One tap posts it as a comment on the day's post, as a small emoji card that never gives away where anything is:
+9. Tap **View progress** while you still have light, or **See today’s result** when it runs out. The card shows your tiles, the community’s map, and the next opening. Expand the details for deeds, streaks and ranks. Once you’ve walked, you can post one snapshot to the day’s comments. Later steps update the card while the posted snapshot stays the same. The emoji card keeps locations secret:
 
    ```
    🏮 Lantern · Day 3 · The Flooded Gallery
@@ -20,6 +20,7 @@ A daily game for Reddit, built on Devvit Web. Everyone in the subreddit explores
    💎👣⬜ 2/3 deeds · relic found
    🔥 5-day streak · Torchbearer · 🗺️ 42% mapped together
    ```
+
 10. On Monday, when a new cave opens, the old one gets a **map post**: the whole week's shared map lighting up region by region, who found each relic, the top explorers and the most-kindled sign. Moderators can also post **the map so far** at any time from the subreddit menu.
 
 Lifetime tiles earn rank titles (Wanderer, Torchbearer, Pathfinder, Cartographer, Deepwalker, Lamplighter), shown as your user flair in the subreddit.
@@ -56,21 +57,21 @@ To preview the other themes, type `biome` or tap the region name five times. Thi
 
 ## Project layout
 
-| Path | What it holds |
-| --- | --- |
-| `src/shared/cave.ts` | Cave generation, tile helpers, the weekly calendar |
-| `src/shared/api.ts` | Request and response types shared by client and server |
-| `src/shared/lore.ts` | Rank titles, daily deeds and sign phrases |
-| `src/shared/themes.ts` | The three themes, their region names and the daily pick |
-| `src/server/core/game.ts` | All game rules; talks to Redis through a small `Store` type |
-| `src/server/core/store.ts` | The `Store` type and an in-memory version for tests |
-| `src/server/core/post.ts` | Creates the daily post exactly once |
-| `src/server/routes/` | `/api/*` endpoints for the client, `/internal/*` for Reddit |
-| `src/client/game.*` | The canvas game (expanded view) |
-| `src/client/sound.ts` | Synthesised sound effects |
-| `src/client/splash.*` | The inline post view |
-| `src/client/recap.*` | The weekly map post |
-| `tools/preview.ts` | Local preview server with an in-memory store |
+| Path                       | What it holds                                               |
+| -------------------------- | ----------------------------------------------------------- |
+| `src/shared/cave.ts`       | Cave generation, tile helpers, the weekly calendar          |
+| `src/shared/api.ts`        | Request and response types shared by client and server      |
+| `src/shared/lore.ts`       | Rank titles, daily deeds and sign phrases                   |
+| `src/shared/themes.ts`     | The three themes, their region names and the daily pick     |
+| `src/server/core/game.ts`  | All game rules; talks to Redis through a small `Store` type |
+| `src/server/core/store.ts` | The `Store` type and an in-memory version for tests         |
+| `src/server/core/post.ts`  | Creates the daily post exactly once                         |
+| `src/server/routes/`       | `/api/*` endpoints for the client, `/internal/*` for Reddit |
+| `src/client/game.*`        | The canvas game (expanded view)                             |
+| `src/client/sound.ts`      | Synthesised sound effects                                   |
+| `src/client/splash.*`      | The inline post view                                        |
+| `src/client/recap.*`       | The weekly map post                                         |
+| `tools/preview.ts`         | Local preview server with an in-memory store                |
 
 ## Run it
 
@@ -90,7 +91,7 @@ npm run build
 npm run preview -- --seed-crowd
 ```
 
-Open `http://localhost:5173/game.html`. Add `?user=name` to play as someone else, or `?user=anon` to see the logged-out view. `--seed-crowd` adds six simulated explorers so the map has trails and signs; leave it off to see an untouched cave. Open `/preview/near-relic?user=name` to walk that explorer next to today's relic. Shared results are printed to the server log instead of posted. Open `http://localhost:5173/recap.html` to see the map post for the current week; the simulated explorers get stand-in Snoovatars.
+Open `http://localhost:5173/splash.html` and choose **Enter the cave**. To rehearse an older demo permalink, use `/splash.html?post=previous&user=ada`. Choose **Open today’s post** and then **Enter the cave**. The preview carries the same explorer through both screens. Add `?user=name` to play as someone else, or `?user=anon` to see the logged-out view. `--seed-crowd` adds six simulated explorers so the map has trails and signs; leave it off to see an untouched cave. Open `/preview/near-relic?user=name` to walk that explorer next to today's relic. Shared results are printed to the server log instead of posted. Open `http://localhost:5173/recap.html` to see the map post for the current week; the simulated explorers get stand-in Snoovatars.
 
 ### Play on Reddit
 
@@ -103,15 +104,41 @@ Installing the app creates the first post. Moderators can also use the subreddit
 
 ## Data in Redis
 
-| Key | Type | Holds |
-| --- | --- | --- |
-| `seeds` | hash | week number → secret cave seed |
-| `w:{week}:trod` | hash | tile index → first explorer to walk it |
-| `w:{week}:d:{day}:fresh` | hash | tiles first walked that day |
-| `w:{week}:relics` | hash | region → first finder |
-| `w:{week}:leaders` | sorted set | user id → weekly score |
-| `d:{day}:explorers` | sorted set | who played that day |
-| `d:{day}:p:{userId}` | hash | a player's position, light and finds for the day |
-| `streak:{userId}` | hash | last day played, current and best streak |
-| `names` | hash | user id → username |
-| `posts` | hash | day → post id |
+The lifetime hash `life:{userId}` tracks lit tiles and whether the explorer has followed a free trail. Those two facts keep unfinished walking hints available after reopening the cave.
+
+| Key                      | Type       | Holds                                                             |
+| ------------------------ | ---------- | ----------------------------------------------------------------- |
+| `seeds`                  | hash       | week number → secret cave seed                                    |
+| `w:{week}:trod`          | hash       | tile index → first explorer to walk it                            |
+| `w:{week}:d:{day}:fresh` | hash       | tiles first walked that day                                       |
+| `w:{week}:relics`        | hash       | region → first finder                                             |
+| `w:{week}:leaders`       | sorted set | user id → weekly score                                            |
+| `d:{day}:explorers`      | sorted set | who played that day                                               |
+| `d:{day}:p:{userId}`     | hash       | a player's position, light and finds for the day                  |
+| `streak:{userId}`        | hash       | last day played, current and best streak                          |
+| `names`                  | hash       | user id → username                                                |
+| `posts`                  | hash       | UTC day number → confirmed daily post ID                          |
+| `recaps`                 | hash       | week → final recap ID, or week:day → active map ID                |
+| `post-claims`            | hash       | posts:day or recaps:field → timestamp and unique submission token |
+
+### Recovering an interrupted post
+
+Install, scheduler and moderator requests share the same claim per post. Redis grants the right to call Reddit with `HSETNX post-claims <registry>:<field> <token>`. Each submission includes the token in its `lanternPostClaim` post data. A confirmed ID is recorded once with a second `HSETNX` in `posts` or `recaps`. Completed claims remain reserved. A failure before a claim is recorded permits an ordinary retry.
+
+If a moderator sees “awaiting confirmation”, retry the same action after 30 seconds. The app checks up to 25 recent posts in this subreddit for the expected title, app author and exact token. A single matching post restores the canonical ID. A quiet feed, a timeout or an SDK rejection cannot prove non-delivery. The SDK may have submitted successfully before its final post lookup failed. A retry never submits another post on elapsed time alone.
+
+For a claim that stays unresolved, the installation owner can use the following procedure in a privileged Devvit maintenance context. Use platform support if scoped Redis access is unavailable.
+
+1. Identify the installation, registry, field and original token from the logs and Redis. For daily posts the field is the UTC day number. For active map posts it is `week:dayNum`, and for final recaps it is the closed week. Stop creation attempts for that key and ensure the original request has finished before repairing it.
+2. Inspect the app’s posts and delivery evidence for that installation. If the post exists outside the bounded search, verify its ID, subreddit, app author, title and exact `lanternPostClaim`. If several posts match, resolve which discussion should be canonical before writing anything. Preserve both the posts and claim while the outcome is uncertain.
+3. For a manual registry update, use `redis.watch('post-claims', registry)`, then re-read the claim and canonical field. Discard the transaction if the token differs or a canonical ID already exists. For a verified delivered post, queue `hSetNX(registry, field, verifiedPostId)` after `multi()` and commit with `exec()`. Keep the claim. Inspect the transaction result and re-read the ID; re-evaluate any conflict.
+4. Only when non-delivery is independently established (for example, the worker was confirmed stopped before dispatch), apply those same ownership and absence checks, then queue `hDel('post-claims', [registry + ':' + field])` in the watched transaction. Confirm exactly one deletion. A new request for that key can now submit. A missing post in a search alone is insufficient. Other UTC days and other recap keys remain available independently.
+5. Older versions stored an untagged `pending` in the canonical field. Reuse existing confirmed IDs. For legacy `pending`, verify the installation, post identity and delivery history independently. With both hashes watched, confirm that the canonical field still equals `pending` and the new claim field is absent. Replace only that legacy field with a verified ID, or remove just that field after confirmed non-delivery. If the original outcome cannot be established, retain the marker. When upgrading after a known failure on an older build, inspect the subreddit before retrying that same key. The old code could erase a claim even after Reddit accepted the post, leaving no marker to reconcile.
+
+### Daily journey analytics
+
+The game sends four milestones to [Devvit Journeys](https://developers.reddit.com/docs/capabilities/analytics/devvit-journeys) for signed-in explorers. Each UTC day, a restored and visible cave reports entry. The first confirmed walk starts the journey, including a free walk. Starting on consecutive UTC days records `next_day_return`. The first newly lit tile records `first_light_spent`, and opening the result with no light left completes the journey. Looking at progress with light remaining keeps it open.
+
+The Redis string `journey:{day}:{userId}` holds Reddit’s journey ID. Sibling strings with suffixes `entry`, `walk`, `light`, and `result` deduplicate those checkpoints. The checkpoint flags expire at the next UTC midnight. The journey ID expires one UTC day later so the app can recognize yesterday’s starters. Event fields contain fixed action names only. Reddit attaches its standard app and user context. Gameplay continues if telemetry is unavailable. Failed or denied reports may undercount activity. Local preview discards all reports.
+
+After a real playtest, compare daily entries, starts, first light and completions. Divide returning explorers by the previous UTC day’s recorded starters. Report the rate only when both days have data and the denominator is positive. Use the largest observed loss to choose a change and verify it with players. The offline test exercises the official SDK against its local telemetry mock.

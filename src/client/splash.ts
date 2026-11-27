@@ -1,4 +1,4 @@
-import { requestExpandedMode } from '@devvit/web/client';
+import { navigateTo, requestExpandedMode } from '@devvit/web/client';
 import type { SummaryResponse } from '../shared/api.ts';
 import { REGION_COUNT } from '../shared/cave.ts';
 import { THEMES } from '../shared/themes.ts';
@@ -9,8 +9,11 @@ const el = (id: string): HTMLElement => {
   return node;
 };
 
+let todayUrl: string | null = null;
+
 el('enter').addEventListener('click', (event) => {
-  requestExpandedMode(event, 'game');
+  if (todayUrl) navigateTo(todayUrl);
+  else requestExpandedMode(event, 'game');
 });
 
 const load = async (): Promise<void> => {
@@ -18,16 +21,30 @@ const load = async (): Promise<void> => {
     const res = await fetch('/api/summary');
     if (!res.ok) return;
     const s = (await res.json()) as SummaryResponse;
-    el('kicker').textContent = `Day ${s.dayIdx + 1} of ${REGION_COUNT} · ${THEMES[s.theme].tagline}`;
+    el('kicker').textContent = `Lantern · Day ${
+      s.dayIdx + 1
+    } of ${REGION_COUNT} · ${THEMES[s.theme].tagline}`;
     document.body.dataset.theme = s.theme;
     el('title').textContent = s.regionName;
-    el('blurb').textContent = s.regionBlurb;
-    const pct = s.community.total > 0 ? Math.round((s.community.mapped / s.community.total) * 100) : 0;
+    el('blurb').textContent =
+      s.signKindles > 0
+        ? `Your signs earned ${s.signKindles} ${
+            s.signKindles === 1 ? 'kindle' : 'kindles'
+          } this week.`
+        : s.regionBlurb;
+    const pct =
+      s.community.total > 0
+        ? Math.round((s.community.mapped / s.community.total) * 100)
+        : 0;
     el('pct').textContent = `${pct}%`;
     el('fill').style.width = `${pct}%`;
     const who =
-      s.community.explorersToday === 1 ? '1 explorer today' : `${s.community.explorersToday} explorers today`;
-    const relic = s.relicFoundBy ? `relic found by u/${s.relicFoundBy}` : 'relic still hidden';
+      s.community.explorersToday === 1
+        ? '1 explorer today'
+        : `${s.community.explorersToday} explorers today`;
+    const relic = s.relicFoundBy
+      ? `relic found by u/${s.relicFoundBy}`
+      : 'relic still hidden';
     el('sub').textContent = `${who} · ${relic}`;
     const mine: string[] = [];
     if (s.rankTitle) mine.push(s.rankTitle);
@@ -35,7 +52,9 @@ const load = async (): Promise<void> => {
     if (s.streak > 1) mine.push(`${s.streak}-day streak`);
     if (s.deedsDone > 0) mine.push(`${s.deedsDone}/3 deeds`);
     el('you').textContent = mine.join(' · ');
-    if (s.light === 0) el('enter').textContent = 'See the map';
+    todayUrl = s.todayUrl;
+    if (todayUrl) el('enter').textContent = 'Open today’s post';
+    else if (s.light === 0) el('enter').textContent = 'See the map';
   } catch {
     // The splash still works without live numbers.
   }

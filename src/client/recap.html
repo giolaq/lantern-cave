@@ -1,4 +1,4 @@
-<!doctype html>
+<!DOCTYPE html>
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
@@ -17,21 +17,40 @@
       </header>
 
       <figure class="map-wrap">
-        <canvas id="map" aria-label="The shared map of the week, from the cave mouth on the left to the deepest region on the right"></canvas>
+        <canvas
+          id="map"
+          aria-label="The shared map of the week, from the cave mouth on the left to the deepest region on the right"
+        ></canvas>
         <div class="bands" id="bands"></div>
-        <button class="replay" id="replay" type="button" aria-label="Replay the week">↻</button>
+        <button
+          class="replay"
+          id="replay"
+          type="button"
+          aria-label="Replay the map animation"
+        >
+          ↻
+        </button>
       </figure>
 
       <div class="stats">
-        <div class="stat"><div class="stat-num" id="st-pct">–</div><div class="stat-label">mapped</div></div>
-        <div class="stat"><div class="stat-num" id="st-explorers">–</div><div class="stat-label">explorers</div></div>
-        <div class="stat"><div class="stat-num" id="st-relics">–</div><div class="stat-label">relics found</div></div>
+        <div class="stat">
+          <div class="stat-num" id="st-pct">–</div>
+          <div class="stat-label">mapped</div>
+        </div>
+        <div class="stat">
+          <div class="stat-num" id="st-explorers">–</div>
+          <div class="stat-label">explorers</div>
+        </div>
+        <div class="stat">
+          <div class="stat-num" id="st-relics">–</div>
+          <div class="stat-label">relics found</div>
+        </div>
       </div>
 
       <section class="cols">
         <div>
-          <h2>Relics</h2>
-          <ol class="list" id="relics"></ol>
+          <h2 id="regions-title">Regions</h2>
+          <ol class="list" id="regions" aria-labelledby="regions-title"></ol>
         </div>
         <div>
           <h2>Explorers</h2>
@@ -42,7 +61,9 @@
       </section>
 
       <footer class="foot">
-        <button class="btn" id="go" type="button" hidden>Go to today’s descent</button>
+        <button class="btn" id="go" type="button" hidden>
+          Go to today’s descent
+        </button>
         <p class="note" id="foot"></p>
       </footer>
     </main>

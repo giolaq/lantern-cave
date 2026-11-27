@@ -50,6 +50,9 @@ export type Community = {
   explorersToday: number;
 };
 
+/** True while the explorer still needs to learn that kind of step. */
+export type WalkLessons = { dark: boolean; trail: boolean };
+
 export type SessionResponse = {
   type: 'session';
   username: string;
@@ -61,6 +64,7 @@ export type SessionResponse = {
   light: number;
   maxLight: number;
   firstVisit: boolean;
+  walkLessons: WalkLessons;
   done: boolean;
   tiles: Tiles;
   /** Every tile anyone has walked this expedition. */
@@ -160,17 +164,23 @@ export type ResultResponse = {
   leaders: LeaderRow[];
   todayRegion: string;
   tomorrowRegion: string | null;
+  /** UTC midnight that ends the descent represented by this snapshot. */
+  resetsAt: number;
   msToReset: number;
   deeds: DeedView[];
   title: RankView;
+  /** True once the player has saved activity for this descent and can share. */
+  started: boolean;
   /** True once today's result has been posted as a comment. */
   shared: boolean;
-  /** The comment that "Post my result" would write. */
+  /** The snapshot of current progress available to share. */
   shareText: string;
 };
 
 export type SummaryResponse = {
   type: 'summary';
+  /** Available when this post precedes today's published descent. */
+  todayUrl: string | null;
   week: number;
   dayIdx: number;
   regionName: string;
@@ -183,6 +193,8 @@ export type SummaryResponse = {
   rankTitle: string | null;
   relicFoundBy: string | null;
   deedsDone: number;
+  /** Kindles received across your signs this expedition. */
+  signKindles: number;
   theme: ThemeId;
 };
 

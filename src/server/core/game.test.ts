@@ -8,11 +8,17 @@ import {
   generateCave,
   idxX,
   idxY,
+  isAdjacent,
   regionOf,
   toIdx,
 } from '../../shared/cave.ts';
 import { deedsFor, rankFor } from '../../shared/lore.ts';
-import { THEMES, THEME_ORDER, regionInfo, themeFor } from '../../shared/themes.ts';
+import {
+  THEMES,
+  THEME_ORDER,
+  regionInfo,
+  themeFor,
+} from '../../shared/themes.ts';
 import {
   BASE_LIGHT,
   DEED_SCORE,
@@ -47,13 +53,23 @@ const ada = { id: 't2_ada', name: 'ada' };
 const bo = { id: 't2_bo', name: 'bo' };
 
 /** Shortest walk between two floor tiles, staying inside the open regions. */
-const route = (floor: Uint8Array, from: number, to: number, maxRegion: number): number[] => {
+const route = (
+  floor: Uint8Array,
+  from: number,
+  to: number,
+  maxRegion: number
+): number[] => {
   const prev = new Map<number, number>([[from, from]]);
   const queue = [from];
   for (let head = 0; head < queue.length; head++) {
     const cur = queue[head] as number;
     if (cur === to) break;
-    for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]] as const) {
+    for (const [dx, dy] of [
+      [1, 0],
+      [-1, 0],
+      [0, 1],
+      [0, -1],
+    ] as const) {
       const x = idxX(cur) + dx;
       const y = idxY(cur) + dy;
       if (x < 0 || y < 0 || x >= CAVE_W) continue;
@@ -69,7 +85,12 @@ const route = (floor: Uint8Array, from: number, to: number, maxRegion: number): 
 };
 
 test('caves are deterministic and every region is fully connected', () => {
-  for (const seed of ['a', 'b', 'lantern-expedition-2966', 'lantern-expedition-2967']) {
+  for (const seed of [
+    'a',
+    'b',
+    'lantern-expedition-2966',
+    'lantern-expedition-2967',
+  ]) {
     const one = generateCave(seed);
     const two = generateCave(seed);
     assert.deepEqual(one.floor, two.floor);
@@ -80,10 +101,16 @@ test('caves are deterministic and every region is fully connected', () => {
     const queue = [...reached];
     for (let head = 0; head < queue.length; head++) {
       const cur = queue[head] as number;
-      for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]] as const) {
+      for (const [dx, dy] of [
+        [1, 0],
+        [-1, 0],
+        [0, 1],
+        [0, -1],
+      ] as const) {
         const x = idxX(cur) + dx;
         const y = idxY(cur) + dy;
-        if (x < 0 || y < 0 || x >= CAVE_W || y >= REGION_H * REGION_COUNT) continue;
+        if (x < 0 || y < 0 || x >= CAVE_W || y >= REGION_H * REGION_COUNT)
+          continue;
         const n = toIdx(x, y);
         if (one.floor[n] === 1 && !reached.has(n)) {
           reached.add(n);
@@ -93,7 +120,10 @@ test('caves are deterministic and every region is fully connected', () => {
     }
     const floorTotal = one.floor.reduce((a, b) => a + b, 0);
     assert.equal(reached.size, floorTotal);
-    assert.equal(one.floorCounts.reduce((a, b) => a + b, 0), floorTotal);
+    assert.equal(
+      one.floorCounts.reduce((a, b) => a + b, 0),
+      floorTotal
+    );
 
     for (let r = 0; r < REGION_COUNT; r++) {
       assert.equal(regionOf(one.entries[r] as number), r);
@@ -105,6 +135,17 @@ test('caves are deterministic and every region is fully connected', () => {
   }
 });
 
+test('a result carries the UTC deadline for its own descent', async () => {
+  const store = createMemoryStore();
+  const monday = Date.UTC(2026, 10, 23);
+  const sundayResult = await getResult(store, ada, monday - 1);
+  const mondayResult = await getResult(store, ada, monday);
+  assert.equal(sundayResult.resetsAt, monday);
+  assert.equal(sundayResult.tomorrowRegion, null);
+  assert.equal(mondayResult.resetsAt, monday + DAY);
+  assert.ok(mondayResult.tomorrowRegion);
+});
+
 test('the calendar starts expeditions on Monday UTC', () => {
   const monday = caveDate(MONDAY);
   assert.equal(monday.dayIdx, 0);
@@ -112,6 +153,23 @@ test('the calendar starts expeditions on Monday UTC', () => {
   assert.equal(caveDate(MONDAY + 6 * DAY).week, monday.week);
   assert.equal(caveDate(MONDAY + 7 * DAY).week, monday.week + 1);
   assert.equal(monday.msToReset, DAY / 2);
+});
+
+test('walks with no accepted steps leave an untouched descent unstarted', async () => {
+  const store = createMemoryStore();
+  const session = await getSession(store, ada, MONDAY);
+  for (const path of [[], [-1], [session.pos]]) {
+    const step = await takeSteps(store, ada, path, MONDAY);
+    assert.equal(step.pos, session.pos);
+    assert.equal(step.light, session.light);
+    assert.deepEqual(step.events, []);
+    assert.deepEqual(step.trodNew, []);
+    assert.deepEqual(await getSession(store, ada, MONDAY), session);
+    await assert.rejects(
+      claimShare(store, ada, MONDAY),
+      /Explore a little first/
+    );
+  }
 });
 
 test('light only burns in the dark', async () => {
@@ -122,7 +180,12 @@ test('light only burns in the dark', async () => {
   assert.equal(session.firstVisit, true);
   assert.equal(session.pos, cave.entries[0]);
 
-  const path = route(cave.floor, session.pos, cave.relics[0] as number, 0).slice(0, 5);
+  const path = route(
+    cave.floor,
+    session.pos,
+    cave.relics[0] as number,
+    0
+  ).slice(0, 5);
   const out = await takeSteps(store, ada, path, MONDAY);
   const flasks = out.events.filter((e) => e.type === 'flask').length;
   assert.equal(out.trodNew.length, 5);
@@ -143,16 +206,65 @@ test('light only burns in the dark', async () => {
   assert.equal(other.light, QUIET_LIGHT + boFlasks * FLASK_LIGHT);
 });
 
+test('a sign and a free walk leave the first dark lesson available on reload', async () => {
+  const store = createMemoryStore();
+  const initial = await getSession(store, ada, MONDAY);
+  const both = { dark: true, trail: true };
+  assert.deepEqual(initial.walkLessons, both);
+  await placeSign(store, ada, 0, MONDAY);
+  assert.deepEqual((await getSession(store, ada, MONDAY)).walkLessons, both);
+  await takeSteps(store, ada, [-1], MONDAY);
+  assert.deepEqual((await getSession(store, ada, MONDAY)).walkLessons, both);
+
+  const cave = await caveOf(store, initial.week);
+  const relic = cave.relics[0];
+  assert.ok(relic !== undefined);
+  const [one, two] = route(cave.floor, initial.pos, relic, 0);
+  assert.ok(one !== undefined && two !== undefined);
+  await takeSteps(store, bo, [one], MONDAY);
+  assert.deepEqual((await getSession(store, bo, MONDAY)).walkLessons, {
+    dark: false,
+    trail: true,
+  });
+  await takeSteps(store, ada, [one], MONDAY);
+  const resumed = await getSession(store, ada, MONDAY);
+  assert.equal(resumed.firstVisit, false);
+  assert.deepEqual(resumed.walkLessons, { dark: true, trail: false });
+  await takeSteps(store, ada, [two], MONDAY);
+  assert.deepEqual((await getSession(store, ada, MONDAY + DAY)).walkLessons, {
+    dark: false,
+    trail: false,
+  });
+});
+
+test('accounts with historical lit tiles and anonymous readers skip the opening lessons', async () => {
+  const store = createMemoryStore();
+  await store.hSet('life:t2_ada', { tiles: '14' });
+  for (const player of [ada, { id: null, name: 'guest' }]) {
+    assert.deepEqual((await getSession(store, player, MONDAY)).walkLessons, {
+      dark: false,
+      trail: false,
+    });
+  }
+});
+
 test('illegal steps are refused', async () => {
   const store = createMemoryStore();
   const cave = await caveOf(store, caveDate(MONDAY).week);
   const start = cave.entries[0] as number;
 
-  const teleport = await takeSteps(store, ada, [cave.relics[0] as number], MONDAY);
+  const teleport = await takeSteps(
+    store,
+    ada,
+    [cave.relics[0] as number],
+    MONDAY
+  );
   assert.equal(teleport.stopped, true);
   assert.equal(teleport.pos, start);
 
-  const rock = cave.floor.findIndex((v, i) => v === 0 && Math.abs(i - start) === 1);
+  const rock = cave.floor.findIndex(
+    (v, i) => v === 0 && Math.abs(i - start) === 1
+  );
   if (rock >= 0) {
     const intoRock = await takeSteps(store, ada, [rock], MONDAY);
     assert.equal(intoRock.stopped, true);
@@ -163,7 +275,8 @@ test('illegal steps are refused', async () => {
   const out = await takeSteps(store, ada, tomorrow, MONDAY);
   assert.equal(regionOf(out.pos), 0);
   const session = await getSession(store, ada, MONDAY);
-  for (const i of [...session.tiles.floor, ...session.tiles.wall]) assert.equal(regionOf(i), 0);
+  for (const i of [...session.tiles.floor, ...session.tiles.wall])
+    assert.equal(regionOf(i), 0);
 });
 
 test('the walk stops when the lantern is empty', async () => {
@@ -172,10 +285,17 @@ test('the walk stops when the lantern is empty', async () => {
   // Walk every tile of the region in one long tour until light runs out.
   let pos = cave.entries[0] as number;
   let light = QUIET_LIGHT;
-  const targets = [...cave.floor.keys()].filter((i) => cave.floor[i] === 1 && regionOf(i) === 0);
+  const targets = [...cave.floor.keys()].filter(
+    (i) => cave.floor[i] === 1 && regionOf(i) === 0
+  );
   for (const t of targets) {
     if (t === pos) continue;
-    const out = await takeSteps(store, ada, route(cave.floor, pos, t, 0), MONDAY);
+    const out = await takeSteps(
+      store,
+      ada,
+      route(cave.floor, pos, t, 0),
+      MONDAY
+    );
     pos = out.pos;
     light = out.light;
     assert.ok(light >= 0);
@@ -191,7 +311,12 @@ test('the walk stops when the lantern is empty', async () => {
 test('finding the relic scores once and streaks carry over days', async () => {
   const store = createMemoryStore();
   const cave = await caveOf(store, caveDate(MONDAY).week);
-  const toRelic = route(cave.floor, cave.entries[0] as number, cave.relics[0] as number, 0);
+  const toRelic = route(
+    cave.floor,
+    cave.entries[0] as number,
+    cave.relics[0] as number,
+    0
+  );
   // Pad the region with other explorers so the route is free for ada.
   for (let n = 0; n < 12; n++) {
     const helper = { id: `t2_h${n}`, name: `helper${n}` };
@@ -201,7 +326,12 @@ test('finding the relic scores once and streaks carry over days', async () => {
   assert.equal(out.pos, cave.relics[0]);
   assert.equal(out.events.filter((e) => e.type === 'relic').length, 1);
   assert.equal(out.hint.dir, null);
-  const twice = await takeSteps(store, ada, [toRelic[toRelic.length - 2] as number, cave.relics[0] as number], MONDAY);
+  const twice = await takeSteps(
+    store,
+    ada,
+    [toRelic[toRelic.length - 2] as number, cave.relics[0] as number],
+    MONDAY
+  );
   assert.equal(twice.events.filter((e) => e.type === 'relic').length, 0);
 
   // With 10+ explorers yesterday, today's lantern is the normal size.
@@ -209,17 +339,30 @@ test('finding the relic scores once and streaks carry over days', async () => {
   assert.equal(tuesday.maxLight, BASE_LIGHT);
   assert.equal(tuesday.pos, cave.entries[1]);
   assert.equal(tuesday.streak, 1);
-  await takeSteps(store, ada, [], MONDAY + DAY);
+  const takeFirstStep = async (time: number) => {
+    const session = await getSession(store, ada, time);
+    const neighbor = session.tiles.floor.find((tile) =>
+      isAdjacent(session.pos, tile)
+    );
+    assert.ok(neighbor !== undefined);
+    await takeSteps(store, ada, [neighbor], time);
+  };
+  await takeFirstStep(MONDAY + DAY);
   assert.equal((await getResult(store, ada, MONDAY + DAY)).streak, 2);
   // Skip a day and the streak resets.
-  await takeSteps(store, ada, [], MONDAY + 3 * DAY);
+  await takeFirstStep(MONDAY + 3 * DAY);
   assert.equal((await getResult(store, ada, MONDAY + 3 * DAY)).streak, 1);
 });
 
 test('signs are left once a day and kindling rewards both explorers', async () => {
   const store = createMemoryStore();
   const cave = await caveOf(store, caveDate(MONDAY).week);
-  const path = route(cave.floor, cave.entries[0] as number, cave.relics[0] as number, 0).slice(0, 6);
+  const path = route(
+    cave.floor,
+    cave.entries[0] as number,
+    cave.relics[0] as number,
+    0
+  ).slice(0, 6);
   await takeSteps(store, ada, path, MONDAY);
   const spot = path[5] as number;
 
@@ -236,7 +379,14 @@ test('signs are left once a day and kindling rewards both explorers', async () =
   const walked = await takeSteps(store, bo, path, MONDAY);
   assert.equal(walked.trailBy, 'ada');
   const seen = walked.signs.find((v) => v.idx === spot);
-  assert.deepEqual(seen, { idx: spot, phrase: 2, by: 'ada', kindles: 0, mine: false, kindled: false });
+  assert.deepEqual(seen, {
+    idx: spot,
+    phrase: 2,
+    by: 'ada',
+    kindles: 0,
+    mine: false,
+    kindled: false,
+  });
   // Another sign cannot go on the same tile.
   await assert.rejects(placeSign(store, bo, 0, MONDAY), GameError);
 
@@ -245,16 +395,42 @@ test('signs are left once a day and kindling rewards both explorers', async () =
   assert.equal(kindled.kindles, 1);
   assert.equal(kindled.light, walked.light + KINDLE_LIGHT);
   await assert.rejects(kindleSign(store, bo, spot, MONDAY), GameError);
-  assert.equal((await getResult(store, ada, MONDAY)).score, before + KINDLE_SCORE);
+  assert.equal(
+    (await getResult(store, ada, MONDAY)).score,
+    before + KINDLE_SCORE
+  );
   const again = await getSession(store, bo, MONDAY);
   assert.equal(again.signs.find((v) => v.idx === spot)?.kindled, true);
   // Ada is standing by her sign, so bo sees her lantern.
   assert.deepEqual(again.others, [{ name: 'ada', pos: spot, avatar: null }]);
   await rememberAvatar(store, 'ada', 'https://i.redd.it/snoovatar/ada.png');
-  assert.equal((await getSession(store, bo, MONDAY)).others[0]?.avatar, 'https://i.redd.it/snoovatar/ada.png');
+  assert.equal(
+    (await getSession(store, bo, MONDAY)).others[0]?.avatar,
+    'https://i.redd.it/snoovatar/ada.png'
+  );
   assert.equal(await avatarKnown(store, 'bo'), false);
   await rememberAvatar(store, 'bo', null);
   assert.equal(await avatarKnown(store, 'bo'), true);
+});
+
+test('returning explorers see weekly thanks only for their own signs', async () => {
+  const store = createMemoryStore();
+  const reader = { id: 't2_reader', name: 'reader' };
+  const guest = { id: null, name: 'ada' };
+  const mondaySign = await placeSign(store, ada, 1, MONDAY);
+  assert.equal((await getSummary(store, ada, MONDAY)).signKindles, 0);
+  await kindleSign(store, bo, mondaySign.sign.idx, MONDAY);
+  await kindleSign(store, reader, mondaySign.sign.idx, MONDAY);
+  const tuesday = MONDAY + DAY;
+  const tuesdaySign = await placeSign(store, ada, 2, tuesday);
+  await kindleSign(store, bo, tuesdaySign.sign.idx, tuesday);
+  const shareBefore = (await getResult(store, ada, tuesday)).shareText;
+  for (let visit = 0; visit < 2; visit++)
+    assert.equal((await getSummary(store, ada, tuesday)).signKindles, 3);
+  assert.equal((await getSummary(store, bo, tuesday)).signKindles, 0);
+  assert.equal((await getSummary(store, guest, tuesday)).signKindles, 0);
+  assert.equal((await getResult(store, ada, tuesday)).shareText, shareBefore);
+  assert.equal((await getSummary(store, ada, MONDAY + 7 * DAY)).signKindles, 0);
 });
 
 test('deeds pay out once and feed the rank', async () => {
@@ -271,10 +447,23 @@ test('deeds pay out once and feed the rank', async () => {
     assert.ok(!last.includes('depth'));
   }
 
-  const toRelic = route(cave.floor, cave.entries[0] as number, cave.relics[0] as number, 0);
-  for (let n = 0; n < 3; n++) await takeSteps(store, { id: `t2_h${n}`, name: `helper${n}` }, toRelic, MONDAY);
+  const toRelic = route(
+    cave.floor,
+    cave.entries[0] as number,
+    cave.relics[0] as number,
+    0
+  );
+  for (let n = 0; n < 3; n++)
+    await takeSteps(
+      store,
+      { id: `t2_h${n}`, name: `helper${n}` },
+      toRelic,
+      MONDAY
+    );
   const out = await takeSteps(store, ada, toRelic, MONDAY);
-  const relicDeed = out.events.filter((e) => e.type === 'deed' && e.id === 'relic');
+  const relicDeed = out.events.filter(
+    (e) => e.type === 'deed' && e.id === 'relic'
+  );
   assert.equal(relicDeed.length, 1);
   assert.equal(out.deeds.find((d) => d.id === 'relic')?.done, true);
 
@@ -287,7 +476,12 @@ test('deeds pay out once and feed the rank', async () => {
 
   // Stepping back and forth never pays a deed twice.
   const back = toRelic[toRelic.length - 2] as number;
-  const twice = await takeSteps(store, ada, [back, cave.relics[0] as number], MONDAY);
+  const twice = await takeSteps(
+    store,
+    ada,
+    [back, cave.relics[0] as number],
+    MONDAY
+  );
   assert.equal(twice.events.filter((e) => e.type === 'deed').length, 0);
 
   assert.equal(rankFor(39).title, 'Wanderer');
@@ -300,10 +494,20 @@ test('lifetime tiles count across days and a result is shared once', async () =>
   const store = createMemoryStore();
   const cave = await caveOf(store, caveDate(MONDAY).week);
   await assert.rejects(claimShare(store, ada, MONDAY), GameError);
-  const path = route(cave.floor, cave.entries[0] as number, cave.relics[0] as number, 0).slice(0, 8);
+  const path = route(
+    cave.floor,
+    cave.entries[0] as number,
+    cave.relics[0] as number,
+    0
+  ).slice(0, 8);
   await takeSteps(store, ada, path, MONDAY);
   const text = await claimShare(store, ada, MONDAY);
-  assert.match(text, new RegExp(`Day 1 · ${regionInfo(themeFor(caveDate(MONDAY).dayNum), 0).name}`));
+  assert.match(
+    text,
+    new RegExp(
+      `Day 1 · ${regionInfo(themeFor(caveDate(MONDAY).dayNum), 0).name}`
+    )
+  );
   assert.match(text, /8 tiles lit/);
   // A bar of ten cells, never the route itself.
   assert.match(text, /^[🟨⬛]{10} 8 tiles lit/mu);
@@ -311,24 +515,64 @@ test('lifetime tiles count across days and a result is shared once', async () =>
   await assert.rejects(claimShare(store, ada, MONDAY), GameError);
   assert.equal((await getResult(store, ada, MONDAY)).shared, true);
 
-  const next = route(cave.floor, cave.entries[1] as number, cave.relics[1] as number, 1).slice(0, 4);
+  const next = route(
+    cave.floor,
+    cave.entries[1] as number,
+    cave.relics[1] as number,
+    1
+  ).slice(0, 4);
   await takeSteps(store, ada, next, MONDAY + DAY);
   assert.equal((await getResult(store, ada, MONDAY + DAY)).title.tiles, 12);
   assert.equal((await getResult(store, ada, MONDAY + DAY)).shared, false);
 
   const summary = await getSummary(store, ada, MONDAY + DAY);
   assert.equal(summary.rankTitle, 'Wanderer');
-  assert.equal((await getSummary(store, { id: null, name: 'traveller' }, MONDAY)).rankTitle, null);
+  assert.equal(
+    (await getSummary(store, { id: null, name: 'traveller' }, MONDAY))
+      .rankTitle,
+    null
+  );
 
   assert.equal(await claimFlair(store, ada.id, 'Wanderer'), true);
   assert.equal(await claimFlair(store, ada.id, 'Wanderer'), false);
   assert.equal(await claimFlair(store, ada.id, 'Torchbearer'), true);
 });
 
+test('viewing progress and posting a snapshot still allow further exploration', async () => {
+  const store = createMemoryStore();
+  const cave = await caveOf(store, caveDate(MONDAY).week);
+  const path = route(
+    cave.floor,
+    cave.entries[0] as number,
+    cave.relics[0] as number,
+    0
+  );
+
+  assert.equal((await getResult(store, ada, MONDAY)).started, false);
+  await takeSteps(store, ada, path.slice(0, 1), MONDAY);
+  const before = await getResult(store, ada, MONDAY);
+  const snapshot = await claimShare(store, ada, MONDAY);
+  assert.equal(before.started, true);
+  assert.equal(snapshot, before.shareText);
+  await takeSteps(store, ada, path.slice(1, 3), MONDAY);
+  const after = await getResult(store, ada, MONDAY);
+
+  assert.equal(after.tilesToday, before.tilesToday + 2);
+  assert.match(snapshot, /1 tile lit/);
+  assert.match(after.shareText, /3 tiles lit/);
+  assert.equal(after.shared, true);
+  await assert.rejects(claimShare(store, ada, MONDAY), GameError);
+});
+
 test('a refill tops the lantern up without moving the explorer or touching score', async () => {
   const store = createMemoryStore();
   const cave = await caveOf(store, caveDate(MONDAY).week);
-  const path = route(cave.floor, cave.entries[0] as number, cave.relics[0] as number, 0).slice(0, 6);
+  const path = route(
+    cave.floor,
+    cave.entries[0] as number,
+    cave.relics[0] as number,
+    0
+  ).slice(0, 6);
   const walked = await takeSteps(store, ada, path, MONDAY);
   await getResult(store, ada, MONDAY);
   const before = await getResult(store, ada, MONDAY);
@@ -341,10 +585,16 @@ test('a refill tops the lantern up without moving the explorer or touching score
   assert.equal(session.done, false);
   assert.equal((await getResult(store, ada, MONDAY)).score, before.score);
   // Walking on still burns the refilled light.
-  const more = route(cave.floor, walked.pos, cave.relics[0] as number, 0).slice(0, 2);
+  const more = route(cave.floor, walked.pos, cave.relics[0] as number, 0).slice(
+    0,
+    2
+  );
   const next = await takeSteps(store, ada, more, MONDAY);
   const flasks = next.events.filter((e) => e.type === 'flask').length;
-  assert.equal(next.light, QUIET_LIGHT - next.trodNew.length + flasks * FLASK_LIGHT);
+  assert.equal(
+    next.light,
+    QUIET_LIGHT - next.trodNew.length + flasks * FLASK_LIGHT
+  );
 });
 
 test('each day has one theme for everyone, and all three come up', async () => {
@@ -360,7 +610,8 @@ test('each day has one theme for everyone, and all three come up', async () => {
   assert.equal(seen.size, 3);
   // Random-looking: not a fixed rotation, and not stuck on one theme.
   assert.ok(repeats > 5 && repeats < 60);
-  for (const id of THEME_ORDER) assert.equal(THEMES[id].regions.length, REGION_COUNT);
+  for (const id of THEME_ORDER)
+    assert.equal(THEMES[id].regions.length, REGION_COUNT);
 
   const store = createMemoryStore();
   const theme = themeFor(caveDate(MONDAY).dayNum);
@@ -368,11 +619,17 @@ test('each day has one theme for everyone, and all three come up', async () => {
   const summary = await getSummary(store, ada, MONDAY);
   assert.equal(summary.theme, theme);
   assert.equal(summary.regionName, regionInfo(theme, 0).name);
-  assert.equal(postTitle(MONDAY), `Lantern · Day 1: ${regionInfo(theme, 0).name}`);
+  assert.equal(
+    postTitle(MONDAY),
+    `Lantern · Day 1: ${regionInfo(theme, 0).name}`
+  );
   await takeSteps(store, ada, [], MONDAY);
   const result = await getResult(store, ada, MONDAY);
   assert.equal(result.todayRegion, regionInfo(theme, 0).name);
-  assert.equal(result.tomorrowRegion, regionInfo(themeFor(caveDate(MONDAY).dayNum + 1), 1).name);
+  assert.equal(
+    result.tomorrowRegion,
+    regionInfo(themeFor(caveDate(MONDAY).dayNum + 1), 1).name
+  );
 });
 
 test('the recap shows only walked tiles while the week runs, and the whole cave after', async () => {
@@ -381,7 +638,12 @@ test('the recap shows only walked tiles while the week runs, and the whole cave 
   const cave = await caveOf(store, date.week);
   await assert.rejects(getRecap(store, date.week + 1, MONDAY), GameError);
 
-  const toRelic = route(cave.floor, cave.entries[0] as number, cave.relics[0] as number, 0);
+  const toRelic = route(
+    cave.floor,
+    cave.entries[0] as number,
+    cave.relics[0] as number,
+    0
+  );
   await takeSteps(store, ada, toRelic.slice(0, 5), MONDAY);
   const early = await getRecap(store, date.week, MONDAY);
   assert.equal(early.final, false);
@@ -391,13 +653,18 @@ test('the recap shows only walked tiles while the week runs, and the whole cave 
   // Nobody has reached the relic, so its tile stays secret.
   assert.deepEqual(early.relics, []);
   assert.equal(early.regions[0]?.relicBy, null);
-  assert.deepEqual(early.cartographers, [{ name: 'ada', tiles: 5, avatar: null }]);
+  assert.deepEqual(early.cartographers, [
+    { name: 'ada', tiles: 5, avatar: null },
+  ]);
 
   await rememberAvatar(store, 'bo', 'https://i.redd.it/snoovatar/bo.png');
   await takeSteps(store, bo, toRelic, MONDAY);
   const found = await getRecap(store, date.week, MONDAY);
   assert.equal(found.regions[0]?.relicBy, 'bo');
-  assert.equal(found.regions[0]?.relicByAvatar, 'https://i.redd.it/snoovatar/bo.png');
+  assert.equal(
+    found.regions[0]?.relicByAvatar,
+    'https://i.redd.it/snoovatar/bo.png'
+  );
   assert.deepEqual(found.relics, [cave.relics[0]]);
   assert.equal(found.explorers, 2);
   assert.equal(found.leaders[0]?.name, 'bo');
