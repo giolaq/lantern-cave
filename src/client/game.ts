@@ -85,6 +85,9 @@ const trod = new Set<number>();
 const fresh = new Set<number>();
 const mine = new Set<number>();
 const flasks = new Set<number>();
+const water = new Set<number>();
+/** Rubble still in the way: true once one explorer has loosened it. */
+const rubble = new Map<number, boolean>();
 const relics = new Map<number, RelicView>();
 const signs = new Map<number, SignView>();
 let others: OtherView[] = [];
@@ -165,6 +168,12 @@ const absorbTiles = (tiles: Tiles, now: number): void => {
     if (!kind.has(i)) seenAt.set(i, now);
     kind.set(i, WALL);
   }
+  for (const i of tiles.water) water.add(i);
+  const blocked = new Set(tiles.rubble);
+  const loose = new Set(tiles.loose);
+  // Tiles reported without rubble have been cleared.
+  for (const i of tiles.floor) if (!blocked.has(i)) rubble.delete(i);
+  for (const i of blocked) rubble.set(i, loose.has(i));
 };
 
 // ---- Effects ----------------------------------------------------------------
@@ -291,7 +300,10 @@ const currentTip = (): string => {
   if (light <= LOW_LIGHT) return lowLightTip();
   if (trailBy)
     return `You are walking u/${trailBy}’s trail. It costs no light.`;
-  if (hint.dir !== null) return 'The flame leans toward today’s relic.';
+  if (hint.dir !== null)
+    return deeds.some((d) => d.id === 'relic' && d.done)
+      ? 'The flame leans toward the relic’s echo, a smaller silver relic.'
+      : 'The flame leans toward today’s relic.';
   return 'Relic found. Spend the rest of your light on the map.';
 };
 
@@ -435,7 +447,10 @@ const findPath = (from: number, to: number): number[] | null => {
       if (x < 0 || y < 0 || x >= CAVE_W || y >= CAVE_H) continue;
       const n = toIdx(x, y);
       if (kind.get(n) !== FLOOR) continue;
-      const next = cost + 1 + (trod.has(n) ? 0 : DARK);
+      // Rubble can only be the end of a walk: you push it, you cannot pass it.
+      if (rubble.has(n) && n !== to) continue;
+      const next =
+        cost + 1 + (trod.has(n) ? 0 : water.has(n) ? DARK * 2 : DARK);
       if (next < (best.get(n) ?? Infinity)) {
         best.set(n, next);
         prev.set(n, cur);
@@ -452,6 +467,8 @@ const findPath = (from: number, to: number): number[] | null => {
 // ---- Walking ----------------------------------------------------------------
 
 const accentOf = (region: number): readonly number[] => ACCENTS[region] ?? GOLD;
+/** Echo relics are silver, so they never read as the day's main relic. */
+const ECHO: readonly number[] = [210, 225, 240];
 
 const celebrate = (event: GameEvent, at: number): void => {
   if (event.type === 'flask') {
@@ -501,6 +518,44 @@ const celebrate = (event: GameEvent, at: number): void => {
     );
     return;
   }
+  if (event.type === 'echo') {
+    burst(at, [210, 225, 240], 30, 1.2);
+    sfx.relic();
+    float(at, event.first ? 'First to the echo!' : 'Echo found', '#ffffff');
+    toast(
+      event.first
+        ? 'You are the first to find the relic’s echo. +5.'
+        : 'You found the relic’s echo. +5.',
+      3200
+    );
+    return;
+  }
+  if (event.type === 'rubble') {
+    if (event.state === 'loose') {
+      rubble.set(event.idx, true);
+      burst(event.idx, [150, 140, 125], 10, 0.8);
+      toast(
+        'You loosened the rubble. Another explorer can clear it now.',
+        3600
+      );
+    } else if (event.state === 'wait') {
+      toast(
+        'You loosened this rubble already. It needs a second explorer.',
+        3200
+      );
+    } else {
+      rubble.delete(event.idx);
+      burst(event.idx, [150, 140, 125], 24, 1.2);
+      float(event.idx, 'Cleared together +5');
+      toast(
+        event.with
+          ? `You and u/${event.with} cleared the rubble. +5 each.`
+          : 'Rubble cleared. +5.',
+        3600
+      );
+    }
+    return;
+  }
   sfx.deed();
   float(at, `Deed done +${event.score}`);
   toast(`Deed done: ${DEED_LABELS[event.id]}`, 3000);
@@ -515,7 +570,7 @@ const walkTo = async (target: number): Promise<void> => {
   }
   const full = findPath(pos, target);
   if (!full || full.length === 0) return;
-  const { path } = previewWalk(full, light, trod, flasks);
+  const { path } = previewWalk(full, light, trod, flasks, water);
   if (path.length === 0) {
     toast('Your lantern is out. Old trails are still free to walk.');
     return;
@@ -525,14 +580,18 @@ const walkTo = async (target: number): Promise<void> => {
   hover = null;
   setDeedsExpanded(false);
   refreshHud();
-  walk = { path, from: pos, startedAt: performance.now() };
+  // Rubble at the end is pushed, not walked onto.
+  const moves = rubble.has(path[path.length - 1] as number)
+    ? path.slice(0, -1)
+    : path;
+  walk = { path: moves, from: pos, startedAt: performance.now() };
   sfx.walk(
-    path.map((step) => !trod.has(step)),
+    moves.map((step) => !trod.has(step)),
     STEP_MS
   );
   const request = call<StepResponse>('/api/step', { path });
   const walked = new Promise<void>((resolve) =>
-    window.setTimeout(resolve, path.length * STEP_MS)
+    window.setTimeout(resolve, moves.length * STEP_MS)
   );
 
   try {
@@ -1002,7 +1061,7 @@ canvas.addEventListener('pointermove', (event) => {
   if (target === null || target === pos || kind.get(target) !== FLOOR) return;
   const full = findPath(pos, target);
   if (!full) return;
-  hover = { target, ...previewWalk(full, light, trod, flasks) };
+  hover = { target, ...previewWalk(full, light, trod, flasks, water) };
 });
 canvas.addEventListener('pointerleave', () => {
   hover = null;
@@ -1578,6 +1637,23 @@ const draw = (frameTime: number): void => {
         lit * (0.84 + g * 0.16)
       );
       ctx.fill();
+
+      if (water.has(i)) {
+        // Deep water: a cool sheen with a slow ripple. Costs 2 light while dark.
+        const ripple = 0.5 + 0.5 * Math.sin(ambientTime / 700 + g * 6);
+        diamond(cx, cy, tw * 0.9, th * 0.9);
+        ctx.fillStyle = `rgba(70,140,210,${(0.28 + 0.12 * ripple) * lit})`;
+        ctx.fill();
+        ctx.strokeStyle = `rgba(170,215,255,${0.25 * lit})`;
+        ctx.lineWidth = 1;
+        ellipse(
+          cx,
+          cy,
+          tw * (0.12 + 0.12 * ripple),
+          th * (0.12 + 0.12 * ripple)
+        );
+        ctx.stroke();
+      }
 
       // Slab edges: a lit lip on the far side, a dark seam on the near side.
       ctx.lineWidth = 1;
@@ -2220,14 +2296,51 @@ const draw = (frameTime: number): void => {
     ctx.fillRect(cx - s * 0.6, cy - s * 2 + hoverY, s * 0.3, s * 1.2);
   };
 
+  /** A heap of stones. A loosened heap is lower, with a crack of light. */
+  const rubblePile = (
+    x: number,
+    y: number,
+    i: number,
+    loose: boolean
+  ): void => {
+    const cx = isoX(x, y);
+    const cy = isoY(x, y);
+    const near = lightAt(i, x, y);
+    const shade = Math.min(1, 0.35 + 0.65 * near);
+    const height = loose ? 0.6 : 1;
+    for (let n = 0; n < 7; n++) {
+      const gx = grain(i * 13 + n) - 0.5;
+      const gy = grain(i * 29 + n) - 0.5;
+      const r = tw * (0.08 + grain(i * 7 + n) * 0.06);
+      const px = cx + gx * tw * 0.5;
+      const py = cy + gy * th * 0.4 - (n % 3) * th * 0.18 * height;
+      ctx.fillStyle = mix(
+        BLACK,
+        [120, 112, 100],
+        shade * (0.7 + 0.3 * grain(n + i))
+      );
+      ellipse(px, py, r, r * 0.7);
+      ctx.fill();
+    }
+    if (loose) {
+      ctx.strokeStyle = `rgba(255,214,150,${0.5 * shade})`;
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.moveTo(cx - tw * 0.12, cy - th * 0.2);
+      ctx.lineTo(cx, cy - th * 0.05);
+      ctx.lineTo(cx + tw * 0.1, cy - th * 0.25);
+      ctx.stroke();
+    }
+  };
+
   const relic = (r: RelicView): void => {
     const x = idxX(r.idx);
     const y = idxY(r.idx);
     const cx = isoX(x, y);
     const cy = isoY(x, y);
-    const a = accentOf(r.region);
+    const a = r.echo ? ECHO : accentOf(r.region);
     const pulse = r.foundBy ? 0 : 0.5 + 0.5 * Math.sin(ambientTime / 320);
-    const s = tw * 0.13;
+    const s = tw * (r.echo ? 0.09 : 0.13);
     const lift = th * 0.9 + Math.sin(ambientTime / 520) * th * 0.12;
     ctx.strokeStyle = rgba(a, 0.25 + 0.5 * pulse);
     ctx.lineWidth = 1.5;
@@ -2609,6 +2722,7 @@ const draw = (frameTime: number): void => {
         if (flasks.has(i)) flask(x, y);
         const r = relics.get(i);
         if (r) relic(r);
+        if (rubble.has(i)) rubblePile(x, y, i, rubble.get(i) === true);
         const o = othersAt.get(i);
         if (o) wanderer(o);
       }
@@ -2877,6 +2991,8 @@ const loadSession = sessionLoader(
     fresh.clear();
     flasks.clear();
     relics.clear();
+    water.clear();
+    rubble.clear();
     signs.clear();
     burnedToday = !s.walkLessons.dark;
     tipOverride = null;

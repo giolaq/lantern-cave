@@ -20,20 +20,20 @@ for (const [name, light, litFlask, alreadyCollected, steps] of [
     const store = createMemoryStore();
     await store.hSet('seeds', { [week]: 'route-flask-regression' });
     const cave = await caveOf(store, week);
-    const flask = cave.flasks[0]?.[0];
+    const plainNeighbors = (flask: number): number[] =>
+      [flask - 1, flask + 1, flask - CAVE_W, flask + CAVE_W].filter(
+        (tile) =>
+          isAdjacent(tile, flask) &&
+          regionOf(tile) === 0 &&
+          cave.floor[tile] &&
+          !cave.flasks[0]?.includes(tile) &&
+          !cave.rubble.has(tile) &&
+          !cave.water.has(tile)
+      );
+    // A flask with two plain floor neighbours, so water and rubble stay out of the way.
+    const flask = cave.flasks[0]?.find((f) => plainNeighbors(f).length >= 2);
     assert.ok(flask !== undefined);
-    const neighbors = [
-      flask - 1,
-      flask + 1,
-      flask - CAVE_W,
-      flask + CAVE_W,
-    ].filter(
-      (tile) =>
-        isAdjacent(tile, flask) &&
-        regionOf(tile) === 0 &&
-        cave.floor[tile] &&
-        !cave.flasks[0]?.includes(tile)
-    );
+    const neighbors = plainNeighbors(flask);
     const [from, beyond] = neighbors;
     assert.ok(from !== undefined && beyond !== undefined);
     // Cross the same flask twice to check both trail and refill accounting.
@@ -51,7 +51,8 @@ for (const [name, light, litFlask, alreadyCollected, steps] of [
       path,
       session.light,
       new Set(session.trod),
-      new Set(session.flasks)
+      new Set(session.flasks),
+      cave.water
     );
     const actual = await takeSteps(store, player, path, now);
     assert.deepEqual(preview.path, path.slice(0, steps));

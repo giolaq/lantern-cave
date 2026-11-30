@@ -4,6 +4,12 @@ import type { ThemeId } from './themes.ts';
 export type Tiles = {
   floor: number[];
   wall: number[];
+  /** Deep water among the floor: a dark water tile costs 2 light. */
+  water: number[];
+  /** Rubble blocking the way, until two explorers clear it. */
+  rubble: number[];
+  /** Rubble one explorer has already loosened. */
+  loose: number[];
 };
 
 /** Where the lantern flame leans: 0 = east, counting clockwise in eighths. null = no pull. */
@@ -16,6 +22,8 @@ export type RelicView = {
   idx: number;
   region: number;
   foundBy: string | null;
+  /** The smaller second relic that wakes once the main one is found. */
+  echo: boolean;
 };
 
 export type GameEvent =
@@ -28,7 +36,16 @@ export type GameEvent =
       /** The six-hour watch this explorer was first in, earning the bonus. */
       watch: 'night' | 'dawn' | 'day' | 'dusk' | null;
     }
-  | { type: 'deed'; id: DeedId; score: number };
+  | { type: 'deed'; id: DeedId; score: number }
+  | { type: 'echo'; region: number; first: boolean }
+  | {
+      type: 'rubble';
+      idx: number;
+      /** loose: you loosened it; wait: you need someone else; clear: cleared together. */
+      state: 'loose' | 'wait' | 'clear';
+      /** Who loosened it, when you cleared it. */
+      with: string | null;
+    };
 
 /** A sign left on the map by an explorer, with a phrase from SIGN_PHRASES. */
 export type SignView = {
