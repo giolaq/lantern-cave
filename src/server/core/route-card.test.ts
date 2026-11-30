@@ -26,22 +26,23 @@ test('the share card shows the walk without saying where it went', async () => {
   const store = createMemoryStore();
   const date = caveDate(MONDAY);
   const cave = await caveOf(store, date.week);
-  // Three dark steps from the entrance along open floor.
-  const path: number[] = [];
-  let at = cave.entries[0] as number;
-  const seen = new Set([at]);
-  while (path.length < 3) {
-    const next = [at + 24, at - 1, at + 1, at - 24].find(
-      (n) =>
-        cave.floor[n] === 1 &&
-        regionOf(n) === 0 &&
-        isAdjacent(at, n) &&
-        !seen.has(n)
-    ) as number;
-    path.push(next);
-    seen.add(next);
-    at = next;
+  // The first three steps of the shortest way to the relic, around rubble.
+  const entry = cave.entries[0] as number;
+  const relic = cave.relics[0] as number;
+  const prev = new Map<number, number>([[entry, entry]]);
+  const queue = [entry];
+  for (let q = 0; q < queue.length && !prev.has(relic); q++) {
+    const at = queue[q] as number;
+    for (const n of [at + 24, at - 1, at + 1, at - 24]) {
+      if (cave.floor[n] !== 1 || regionOf(n) !== 0 || prev.has(n)) continue;
+      if (!isAdjacent(at, n) || cave.rubble.has(n)) continue;
+      prev.set(n, at);
+      queue.push(n);
+    }
   }
+  const full: number[] = [];
+  for (let t = relic; t !== entry; t = prev.get(t) as number) full.unshift(t);
+  const path = full.slice(0, 3);
   await takeSteps(store, ada, path, MONDAY);
   await takeSteps(store, bo, path, MONDAY);
 

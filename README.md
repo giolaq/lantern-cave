@@ -113,6 +113,8 @@ The lifetime hash `life:{userId}` tracks lit tiles and whether the explorer has 
 | `w:{week}:d:{day}:fresh` | hash       | tiles first walked that day                                       |
 | `w:{week}:relics`        | hash       | region → first finder                                             |
 | `w:{week}:watches`       | hash       | region:watch → first finder in that six-hour UTC watch            |
+| `w:{week}:echoes`        | hash       | region → first explorer to reach its echo relic                   |
+| `w:{week}:rubble`        | hash       | rubble tile → `id\|name` who loosened it, or `clear`              |
 | `w:{week}:leaders`       | sorted set | user id → weekly score                                            |
 | `d:{day}:explorers`      | sorted set | who played that day                                               |
 | `d:{day}:p:{userId}`     | hash       | a player's position, light and finds for the day                  |

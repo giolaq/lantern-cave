@@ -23,6 +23,7 @@ import {
   type CaveDate,
   REGION_COUNT,
   REGION_H,
+  WATER_COST,
   caveDate,
   generateCave,
   idxX,
@@ -58,6 +59,10 @@ export const DEED_SCORE = 5;
 /** Kindling a sign warms both sides: score for its author, light for the reader. */
 export const KINDLE_SCORE = 2;
 export const KINDLE_LIGHT = 1;
+/** Score for reaching today's echo relic, which wakes once the main relic is found. */
+export const ECHO_SCORE = 5;
+/** Score each of the two explorers earns for clearing rubble together. */
+export const RUBBLE_SCORE = 5;
 /** Extra score for the first explorer to reach today's relic in each six-hour watch. */
 export const FIRST_BONUS = 10;
 /** Score for each explorer who walks a trail you lit, once per walker per day. */
@@ -103,6 +108,10 @@ export const keys = {
   trod: (week: number) => `w:${week}:trod`,
   fresh: (week: number, day: number) => `w:${week}:d:${day}:fresh`,
   relics: (week: number) => `w:${week}:relics`,
+  /** Region -> first explorer to reach that region's echo relic. */
+  echoes: (week: number) => `w:${week}:echoes`,
+  /** Rubble tile -> `id|name` of the explorer who loosened it, or 'clear'. */
+  rubble: (week: number) => `w:${week}:rubble`,
   /** Field `${region}:${watch}` -> first explorer to reach that relic in that watch. */
   watches: (week: number) => `w:${week}:watches`,
   leaders: (week: number) => `w:${week}:leaders`,
@@ -151,6 +160,8 @@ type DayState = {
   tiles: number;
   flasks: number[];
   relic: boolean;
+  /** True once today's echo relic is reached. */
+  echo: boolean;
   done: boolean;
   started: boolean;
   /** Deeds already rewarded today. */
@@ -158,7 +169,7 @@ type DayState = {
   /** True once today's sign is placed. */
   sign: boolean;
   shared: boolean;
-  /** Today's walk, one letter per step: d dark, f free, o flask, r relic. */
+  /** Today's walk, one letter per step: d dark, f free, o flask, r relic, e echo. */
   log: string;
 };
 
@@ -166,6 +177,7 @@ const MAX_LOG = 400;
 const ROUTE_CELLS = 12;
 const ROUTE_EMOJI: Record<string, string> = {
   r: '💎',
+  e: '✨',
   o: '🛢️',
   d: '🟨',
   f: '⬛',
@@ -187,6 +199,8 @@ export const routeCard = (log: string): string => {
     const dark = [...chunk].filter((ch) => ch === 'd').length;
     const key = chunk.includes('r')
       ? 'r'
+      : chunk.includes('e')
+      ? 'e'
       : chunk.includes('o')
       ? 'o'
       : dark * 2 >= chunk.length
@@ -257,6 +271,7 @@ const loadDay = async (
       tiles: 0,
       flasks: [],
       relic: false,
+      echo: false,
       done: false,
       started: false,
       deeds: [],
@@ -272,6 +287,7 @@ const loadDay = async (
     tiles: Number(raw.tiles ?? 0),
     flasks: parseList(raw.flasks),
     relic: raw.relic === '1',
+    echo: raw.echo === '1',
     done: raw.done === '1',
     started: true,
     deeds: (raw.deeds ?? '').split(',').filter(Boolean) as DeedId[],
@@ -294,6 +310,7 @@ const saveDay = async (
     tiles: String(s.tiles),
     flasks: s.flasks.join(','),
     relic: s.relic ? '1' : '0',
+    echo: s.echo ? '1' : '0',
     done: s.done ? '1' : '0',
     deeds: s.deeds.join(','),
     sign: s.sign ? '1' : '0',
@@ -418,14 +435,55 @@ const isOpen = (idx: number, date: CaveDate): boolean =>
 const classify = (
   cave: Cave,
   date: CaveDate,
-  indices: Iterable<number>
+  indices: Iterable<number>,
+  rubbleState: RubbleState
 ): Tiles => {
-  const tiles: Tiles = { floor: [], wall: [] };
+  const tiles: Tiles = {
+    floor: [],
+    wall: [],
+    water: [],
+    rubble: [],
+    loose: [],
+  };
   for (const i of indices) {
     if (!isOpen(i, date)) continue;
     (cave.floor[i] === 1 ? tiles.floor : tiles.wall).push(i);
+    if (cave.floor[i] !== 1) continue;
+    if (cave.water.has(i)) tiles.water.push(i);
+    const state = rubbleOf(cave, rubbleState, i);
+    if (state === 'firm') tiles.rubble.push(i);
+    else if (state === 'loose') {
+      tiles.rubble.push(i);
+      tiles.loose.push(i);
+    }
   }
   return tiles;
+};
+
+type RubbleState = {
+  raw: Record<string, string>;
+  trod: (i: number) => boolean;
+};
+
+const rubbleStateOf = async (
+  store: Store,
+  week: number,
+  trod: (i: number) => boolean
+): Promise<RubbleState> => ({
+  raw: await store.hGetAll(keys.rubble(week)),
+  trod,
+});
+
+/** Rubble someone already walked through before it appeared counts as cleared. */
+const rubbleOf = (
+  cave: Cave,
+  state: RubbleState,
+  i: number
+): 'none' | 'firm' | 'loose' => {
+  if (!cave.rubble.has(i) || state.trod(i)) return 'none';
+  const raw = state.raw[String(i)];
+  if (raw === 'clear') return 'none';
+  return raw ? 'loose' : 'firm';
 };
 
 const revealAround = (indices: Iterable<number>): Set<number> => {
@@ -435,8 +493,9 @@ const revealAround = (indices: Iterable<number>): Set<number> => {
 };
 
 const hintFor = (cave: Cave, date: CaveDate, s: DayState): Hint => {
-  if (s.relic) return { dir: null, near: false };
-  const relic = cave.relics[date.dayIdx] as number;
+  if (s.relic && s.echo) return { dir: null, near: false };
+  // After the relic, the flame turns to its echo.
+  const relic = (s.relic ? cave.echoes : cave.relics)[date.dayIdx] as number;
   const dx = idxX(relic) - idxX(s.pos);
   const dy = idxY(relic) - idxY(s.pos);
   if (dx === 0 && dy === 0) return { dir: null, near: true };
@@ -453,14 +512,26 @@ const visibleItems = async (
 ): Promise<{ flasks: number[]; relics: RelicView[] }> => {
   const flasks: number[] = [];
   const relics: RelicView[] = [];
-  const found = await store.hGetAll(keys.relics(date.week));
+  const [found, echoes] = await Promise.all([
+    store.hGetAll(keys.relics(date.week)),
+    store.hGetAll(keys.echoes(date.week)),
+  ]);
   for (let r = 0; r <= date.dayIdx; r++) {
     for (const f of cave.flasks[r] as number[]) {
       if (seen.has(f) && !s.flasks.includes(f)) flasks.push(f);
     }
     const relic = cave.relics[r] as number;
+    const foundBy = found[String(r)] ?? null;
     if (seen.has(relic))
-      relics.push({ idx: relic, region: r, foundBy: found[String(r)] ?? null });
+      relics.push({ idx: relic, region: r, foundBy, echo: false });
+    const echo = cave.echoes[r] as number;
+    if (foundBy && seen.has(echo))
+      relics.push({
+        idx: echo,
+        region: r,
+        foundBy: echoes[String(r)] ?? null,
+        echo: true,
+      });
   }
   return { flasks, relics };
 };
@@ -574,10 +645,11 @@ export const getSession = async (
   const needsDark = player.id !== null && Number(life[0] ?? 0) === 0;
   const trod = Object.keys(trodRaw).map(Number);
   const seen = revealAround([...trod, s.pos]);
-  const [items, signs, others] = await Promise.all([
+  const [items, signs, others, rubbleState] = await Promise.all([
     visibleItems(store, cave, date, seen, s),
     visibleSigns(store, date, seen, player.id),
     othersFor(store, date, seen, player.id),
+    rubbleStateOf(store, date.week, (i) => trodRaw[String(i)] !== undefined),
   ]);
 
   return {
@@ -597,7 +669,7 @@ export const getSession = async (
       trail: life[1] === 'unseen' || (needsDark && life[1] !== 'walked'),
     },
     done: s.done,
-    tiles: classify(cave, date, seen),
+    tiles: classify(cave, date, seen, rubbleState),
     trod,
     fresh: Object.keys(freshRaw).map(Number),
     flasks: items.flasks,
@@ -630,12 +702,21 @@ export const takeSteps = async (
   let scoreGain = 0;
   let trailBy: string | null = null;
   const owners = new Set<string>();
+  let bumped = false;
 
   const steps = path.slice(0, MAX_PATH);
-  const already =
+  const [already, found] = await Promise.all([
     steps.length > 0
-      ? await store.hMGet(keys.trod(date.week), steps.map(String))
-      : [];
+      ? store.hMGet(keys.trod(date.week), steps.map(String))
+      : Promise.resolve([]),
+    store.hGetAll(keys.relics(date.week)),
+  ]);
+  const pathTrod = new Map(steps.map((t, k) => [t, already[k] ?? null]));
+  const rubbleState = await rubbleStateOf(
+    store,
+    date.week,
+    (i) => (pathTrod.get(i) ?? null) !== null || trodNew.includes(i)
+  );
 
   for (let n = 0; n < steps.length; n++) {
     const next = steps[n] as number;
@@ -651,9 +732,56 @@ export const takeSteps = async (
       break;
     }
 
+    // Rubble stops the walk. The first explorer loosens it; a different one clears it.
+    if (rubbleOf(cave, rubbleState, next) !== 'none') {
+      stopped = true;
+      bumped = true;
+      const rubbleKey = keys.rubble(date.week);
+      const raw = rubbleState.raw[String(next)];
+      if (!raw) {
+        if (s.light < 1) break;
+        if (
+          (await store.hSetNX(
+            rubbleKey,
+            String(next),
+            `${player.id}|${player.name}`
+          )) === 1
+        ) {
+          s.light -= 1;
+          events.push({
+            type: 'rubble',
+            idx: next,
+            state: 'loose',
+            with: null,
+          });
+        }
+        break;
+      }
+      const [loosenerId, ...loosenerName] = raw.split('|');
+      if (loosenerId === player.id) {
+        events.push({ type: 'rubble', idx: next, state: 'wait', with: null });
+        break;
+      }
+      if (s.light < 1) break;
+      if ((await store.hIncrBy(rubbleKey, `${next}:clearing`, 1)) !== 1) break;
+      await store.hSet(rubbleKey, { [String(next)]: 'clear' });
+      s.light -= 1;
+      scoreGain += RUBBLE_SCORE;
+      if (loosenerId)
+        await store.zIncrBy(keys.leaders(date.week), loosenerId, RUBBLE_SCORE);
+      events.push({
+        type: 'rubble',
+        idx: next,
+        state: 'clear',
+        with: loosenerName.join('|') || null,
+      });
+      break;
+    }
+
     const walkedBefore = already[n] !== null || trodNew.includes(next);
     if (!walkedBefore) {
-      if (s.light <= 0) {
+      const cost = cave.water.has(next) ? WATER_COST : 1;
+      if (s.light < cost) {
         stopped = true;
         break;
       }
@@ -664,7 +792,7 @@ export const takeSteps = async (
         player.name
       );
       if (first === 1) {
-        s.light -= 1;
+        s.light -= cost;
         s.tiles += 1;
         scoreGain += 1;
         trodNew.push(next);
@@ -702,6 +830,7 @@ export const takeSteps = async (
           player.name
         );
         scoreGain += RELIC_SCORE + (firstInWatch === 1 ? FIRST_BONUS : 0);
+        found[String(region)] ??= player.name;
         events.push({
           type: 'relic',
           region,
@@ -713,10 +842,26 @@ export const takeSteps = async (
         events.push({ type: 'relic', region, first: true, watch: null });
       }
     }
+    if (
+      cave.echoes[region] === next &&
+      region === date.dayIdx &&
+      !s.echo &&
+      found[String(region)] !== undefined
+    ) {
+      s.echo = true;
+      mark = 'e';
+      const first = await store.hSetNX(
+        keys.echoes(date.week),
+        String(region),
+        player.name
+      );
+      scoreGain += ECHO_SCORE;
+      events.push({ type: 'echo', region, first: first === 1 });
+    }
     if (s.log.length < MAX_LOG) s.log += mark;
   }
 
-  if (confirmedSteps > 0) {
+  if (confirmedSteps > 0 || bumped) {
     scoreGain += settleDeeds(date, s, events);
 
     const writes: Promise<unknown>[] = [
@@ -751,15 +896,22 @@ export const takeSteps = async (
   }
 
   const seen = revealAround([...trodNew, s.pos]);
-  const [items, signs] = await Promise.all([
+  const seenList = [...seen];
+  const [items, signs, seenTrod, rubbleRaw] = await Promise.all([
     visibleItems(store, cave, date, seen, s),
     visibleSigns(store, date, seen, player.id),
+    store.hMGet(keys.trod(date.week), seenList.map(String)),
+    store.hGetAll(keys.rubble(date.week)),
   ]);
+  const trodSeen = new Set(seenList.filter((_, k) => seenTrod[k] !== null));
   return {
     type: 'step',
     pos: s.pos,
     light: s.light,
-    tiles: classify(cave, date, seen),
+    tiles: classify(cave, date, seen, {
+      raw: rubbleRaw,
+      trod: (i) => trodSeen.has(i),
+    }),
     trodNew,
     flasks: items.flasks,
     relics: items.relics,

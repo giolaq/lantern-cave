@@ -56,7 +56,15 @@ export type Cave = {
   flasks: number[][];
   /** Number of floor tiles in each region. */
   floorCounts: number[];
+  /** Deep water: a dark water tile costs 2 light. */
+  water: Set<number>;
+  /** Rubble: blocks the way until two different explorers clear it. */
+  rubble: Set<number>;
+  /** A smaller second relic per region, awake once the main relic is found. */
+  echoes: number[];
 };
+
+export const WATER_COST = 2;
 
 export const toIdx = (x: number, y: number): number => y * CAVE_W + x;
 export const idxX = (idx: number): number => idx % CAVE_W;
@@ -228,7 +236,118 @@ export const generateCave = (seed: string): Cave => {
     floorCounts.push(carved.length);
   }
 
-  return { seed, floor, entries, relics, flasks, floorCounts };
+  const features = placeFeatures(seed, floor, entries, relics, flasks);
+  return { seed, floor, entries, relics, flasks, floorCounts, ...features };
+};
+
+/** True when every target can still be reached from start with `blocked` removed. */
+const allReachable = (
+  floor: Uint8Array,
+  start: number,
+  region: number,
+  blocked: ReadonlySet<number>,
+  targets: readonly number[]
+): boolean => {
+  const open = new Uint8Array(floor);
+  for (const b of blocked) open[b] = 0;
+  const dist = regionDistances(open, start, region);
+  return targets.every((t) => dist.has(t));
+};
+
+/**
+ * Water, rubble and echo relics. They use their own random stream, laid over a
+ * finished cave, so adding them never moves a wall, relic or flask of an
+ * existing seed.
+ */
+const placeFeatures = (
+  seed: string,
+  floor: Uint8Array,
+  entries: readonly number[],
+  relics: readonly number[],
+  flasks: readonly number[][]
+): { water: Set<number>; rubble: Set<number>; echoes: number[] } => {
+  const rand = mulberry32(hashSeed(`${seed}:features`));
+  const water = new Set<number>();
+  const rubble = new Set<number>();
+  const echoes: number[] = [];
+
+  for (let r = 0; r < REGION_COUNT; r++) {
+    const entry = entries[r] as number;
+    const relic = relics[r] as number;
+    const bottom = r * REGION_H + REGION_H - 1;
+    const dist = regionDistances(floor, entry, r);
+    const exits = [...dist.keys()].filter((i) => idxY(i) === bottom);
+    const keep = new Set<number>([
+      entry,
+      relic,
+      ...(flasks[r] ?? []),
+      ...exits,
+    ]);
+    const candidates = [...dist.entries()]
+      .filter(([i, d]) => d >= 3 && !keep.has(i))
+      .map(([i]) => i)
+      .sort((a, b) => a - b);
+
+    // The echo sits far from the relic and off the way to it, so finding it is a new trip.
+    const fromRelic = regionDistances(floor, relic, r);
+    const toRelic = dist.get(relic) as number;
+    const far = [...candidates]
+      .filter(
+        (i) =>
+          (dist.get(i) as number) >= 8 &&
+          (dist.get(i) as number) + (fromRelic.get(i) as number) > toRelic + 2
+      )
+      .sort(
+        (a, b) =>
+          Math.abs(idxX(b) - idxX(relic)) +
+            Math.abs(idxY(b) - idxY(relic)) -
+            (Math.abs(idxX(a) - idxX(relic)) +
+              Math.abs(idxY(a) - idxY(relic))) || a - b
+      );
+    const echo =
+      far[Math.floor(rand() * Math.min(5, far.length))] ??
+      candidates[candidates.length - 1] ??
+      relic;
+    echoes.push(echo);
+    keep.add(echo);
+
+    // Two pools of deep water, up to six tiles each.
+    for (let pool = 0; pool < 2 && candidates.length > 0; pool++) {
+      const start = candidates[
+        Math.floor(rand() * candidates.length)
+      ] as number;
+      const queue = [start];
+      let size = 0;
+      for (let q = 0; q < queue.length && size < 6; q++) {
+        const cur = queue[q] as number;
+        if (water.has(cur) || keep.has(cur) || !dist.has(cur)) continue;
+        water.add(cur);
+        size++;
+        for (const [dx, dy] of DIRS) {
+          const x = idxX(cur) + dx;
+          const y = idxY(cur) + dy;
+          if (x < 0 || y < 0 || x >= CAVE_W || y >= CAVE_H) continue;
+          queue.push(toIdx(x, y));
+        }
+      }
+    }
+
+    // Up to two rubble piles, never cutting the way to the relic, echo, flasks or exit.
+    const targets = [relic, echo, ...(flasks[r] ?? []), ...exits.slice(0, 1)];
+    const order = candidates.filter((i) => !water.has(i));
+    let placed = 0;
+    for (let tries = 0; tries < 40 && placed < 2 && order.length > 0; tries++) {
+      const at = order.splice(
+        Math.floor(rand() * order.length),
+        1
+      )[0] as number;
+      const trial = new Set([...rubble, at]);
+      if (!allReachable(floor, entry, r, trial, targets)) continue;
+      rubble.add(at);
+      placed++;
+    }
+  }
+  return { water, rubble, echoes };
 };
 
 // ---- Calendar -------------------------------------------------------------

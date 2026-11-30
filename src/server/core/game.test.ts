@@ -4,6 +4,7 @@ import {
   CAVE_W,
   REGION_COUNT,
   REGION_H,
+  WATER_COST,
   caveDate,
   generateCave,
   idxX,
@@ -52,9 +53,9 @@ const MONDAY = Date.UTC(2026, 10, 9, 12);
 const ada = { id: 't2_ada', name: 'ada' };
 const bo = { id: 't2_bo', name: 'bo' };
 
-/** Shortest walk between two floor tiles, staying inside the open regions. */
+/** Shortest walk between two floor tiles, staying inside the open regions and around rubble. */
 const route = (
-  floor: Uint8Array,
+  { floor, rubble }: { floor: Uint8Array; rubble: ReadonlySet<number> },
   from: number,
   to: number,
   maxRegion: number
@@ -75,10 +76,12 @@ const route = (
       if (x < 0 || y < 0 || x >= CAVE_W) continue;
       const n = toIdx(x, y);
       if (floor[n] !== 1 || prev.has(n) || regionOf(n) > maxRegion) continue;
+      if (rubble.has(n) && n !== to) continue;
       prev.set(n, cur);
       queue.push(n);
     }
   }
+  if (!prev.has(to)) return [];
   const path: number[] = [];
   for (let at = to; at !== from; at = prev.get(at) as number) path.unshift(at);
   return path;
@@ -180,16 +183,18 @@ test('light only burns in the dark', async () => {
   assert.equal(session.firstVisit, true);
   assert.equal(session.pos, cave.entries[0]);
 
-  const path = route(
-    cave.floor,
-    session.pos,
-    cave.relics[0] as number,
-    0
-  ).slice(0, 5);
+  const path = route(cave, session.pos, cave.relics[0] as number, 0).slice(
+    0,
+    5
+  );
   const out = await takeSteps(store, ada, path, MONDAY);
   const flasks = out.events.filter((e) => e.type === 'flask').length;
   assert.equal(out.trodNew.length, 5);
-  assert.equal(out.light, QUIET_LIGHT - 5 + flasks * FLASK_LIGHT);
+  const darkCost = path.reduce(
+    (cost, tile) => cost + (cave.water.has(tile) ? WATER_COST : 1),
+    0
+  );
+  assert.equal(out.light, QUIET_LIGHT - darkCost + flasks * FLASK_LIGHT);
   assert.equal(out.pos, path[4]);
 
   // Walking back over the same tiles is free.
@@ -219,7 +224,7 @@ test('a sign and a free walk leave the first dark lesson available on reload', a
   const cave = await caveOf(store, initial.week);
   const relic = cave.relics[0];
   assert.ok(relic !== undefined);
-  const [one, two] = route(cave.floor, initial.pos, relic, 0);
+  const [one, two] = route(cave, initial.pos, relic, 0);
   assert.ok(one !== undefined && two !== undefined);
   await takeSteps(store, bo, [one], MONDAY);
   assert.deepEqual((await getSession(store, bo, MONDAY)).walkLessons, {
@@ -271,7 +276,7 @@ test('illegal steps are refused', async () => {
   }
 
   // Tomorrow's region is closed today, even with a valid route to it.
-  const tomorrow = route(cave.floor, start, cave.entries[1] as number, 1);
+  const tomorrow = route(cave, start, cave.entries[1] as number, 1);
   const out = await takeSteps(store, ada, tomorrow, MONDAY);
   assert.equal(regionOf(out.pos), 0);
   const session = await getSession(store, ada, MONDAY);
@@ -286,24 +291,20 @@ test('the walk stops when the lantern is empty', async () => {
   let pos = cave.entries[0] as number;
   let light = QUIET_LIGHT;
   const targets = [...cave.floor.keys()].filter(
-    (i) => cave.floor[i] === 1 && regionOf(i) === 0
+    (i) => cave.floor[i] === 1 && regionOf(i) === 0 && !cave.rubble.has(i)
   );
   for (const t of targets) {
     if (t === pos) continue;
-    const out = await takeSteps(
-      store,
-      ada,
-      route(cave.floor, pos, t, 0),
-      MONDAY
-    );
+    const out = await takeSteps(store, ada, route(cave, pos, t, 0), MONDAY);
     pos = out.pos;
     light = out.light;
     assert.ok(light >= 0);
     if (out.stopped) break;
   }
-  assert.equal(light, 0);
+  // Deep water costs 2, so the last light can be stranded before a dark water tile.
+  assert.ok(light < WATER_COST);
   const result = await getResult(store, ada, MONDAY);
-  assert.ok(result.tilesToday >= QUIET_LIGHT);
+  assert.ok(result.tilesToday >= QUIET_LIGHT / WATER_COST);
   assert.equal(result.rank, 1);
   assert.equal(result.streak, 1);
 });
@@ -312,7 +313,7 @@ test('finding the relic scores once and streaks carry over days', async () => {
   const store = createMemoryStore();
   const cave = await caveOf(store, caveDate(MONDAY).week);
   const toRelic = route(
-    cave.floor,
+    cave,
     cave.entries[0] as number,
     cave.relics[0] as number,
     0
@@ -325,7 +326,8 @@ test('finding the relic scores once and streaks carry over days', async () => {
   const out = await takeSteps(store, ada, toRelic, MONDAY);
   assert.equal(out.pos, cave.relics[0]);
   assert.equal(out.events.filter((e) => e.type === 'relic').length, 1);
-  assert.equal(out.hint.dir, null);
+  // With the relic found, the flame turns to its echo.
+  assert.notEqual(out.hint.dir, null);
   const twice = await takeSteps(
     store,
     ada,
@@ -358,7 +360,7 @@ test('signs are left once a day and kindling rewards both explorers', async () =
   const store = createMemoryStore();
   const cave = await caveOf(store, caveDate(MONDAY).week);
   const path = route(
-    cave.floor,
+    cave,
     cave.entries[0] as number,
     cave.relics[0] as number,
     0
@@ -448,7 +450,7 @@ test('deeds pay out once and feed the rank', async () => {
   }
 
   const toRelic = route(
-    cave.floor,
+    cave,
     cave.entries[0] as number,
     cave.relics[0] as number,
     0
@@ -495,7 +497,7 @@ test('lifetime tiles count across days and a result is shared once', async () =>
   const cave = await caveOf(store, caveDate(MONDAY).week);
   await assert.rejects(claimShare(store, ada, MONDAY), GameError);
   const path = route(
-    cave.floor,
+    cave,
     cave.entries[0] as number,
     cave.relics[0] as number,
     0
@@ -516,7 +518,7 @@ test('lifetime tiles count across days and a result is shared once', async () =>
   assert.equal((await getResult(store, ada, MONDAY)).shared, true);
 
   const next = route(
-    cave.floor,
+    cave,
     cave.entries[1] as number,
     cave.relics[1] as number,
     1
@@ -542,7 +544,7 @@ test('viewing progress and posting a snapshot still allow further exploration', 
   const store = createMemoryStore();
   const cave = await caveOf(store, caveDate(MONDAY).week);
   const path = route(
-    cave.floor,
+    cave,
     cave.entries[0] as number,
     cave.relics[0] as number,
     0
@@ -568,7 +570,7 @@ test('a refill tops the lantern up without moving the explorer or touching score
   const store = createMemoryStore();
   const cave = await caveOf(store, caveDate(MONDAY).week);
   const path = route(
-    cave.floor,
+    cave,
     cave.entries[0] as number,
     cave.relics[0] as number,
     0
@@ -585,16 +587,14 @@ test('a refill tops the lantern up without moving the explorer or touching score
   assert.equal(session.done, false);
   assert.equal((await getResult(store, ada, MONDAY)).score, before.score);
   // Walking on still burns the refilled light.
-  const more = route(cave.floor, walked.pos, cave.relics[0] as number, 0).slice(
-    0,
-    2
-  );
+  const more = route(cave, walked.pos, cave.relics[0] as number, 0).slice(0, 2);
   const next = await takeSteps(store, ada, more, MONDAY);
   const flasks = next.events.filter((e) => e.type === 'flask').length;
-  assert.equal(
-    next.light,
-    QUIET_LIGHT - next.trodNew.length + flasks * FLASK_LIGHT
+  const darkCost = next.trodNew.reduce(
+    (cost, tile) => cost + (cave.water.has(tile) ? WATER_COST : 1),
+    0
   );
+  assert.equal(next.light, QUIET_LIGHT - darkCost + flasks * FLASK_LIGHT);
 });
 
 test('each day has one theme for everyone, and all three come up', async () => {
@@ -639,7 +639,7 @@ test('the recap shows only walked tiles while the week runs, and the whole cave 
   await assert.rejects(getRecap(store, date.week + 1, MONDAY), GameError);
 
   const toRelic = route(
-    cave.floor,
+    cave,
     cave.entries[0] as number,
     cave.relics[0] as number,
     0

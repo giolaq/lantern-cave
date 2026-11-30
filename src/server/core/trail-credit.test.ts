@@ -24,7 +24,7 @@ const cy = { id: 't2_cy', name: 'cy' };
 
 /** Shortest walk between two tiles of one region. */
 const route = (
-  floor: Uint8Array,
+  { floor, rubble }: { floor: Uint8Array; rubble: ReadonlySet<number> },
   from: number,
   to: number,
   region: number
@@ -36,10 +36,12 @@ const route = (
     for (const n of [cur - CAVE_W, cur + CAVE_W, cur - 1, cur + 1]) {
       if (floor[n] !== 1 || regionOf(n) !== region || prev.has(n)) continue;
       if (!isAdjacent(cur, n)) continue;
+      if (rubble.has(n) && n !== to) continue;
       prev.set(n, cur);
       queue.push(n);
     }
   }
+  if (!prev.has(to)) return [];
   const path: number[] = [];
   for (let t = to; t !== from; t = prev.get(t) as number) path.unshift(t);
   return path;
@@ -76,7 +78,7 @@ test('walking someone’s trail credits them once per walker per day', async () 
   const date = caveDate(MONDAY_NIGHT);
   const cave = await caveOf(store, date.week);
   const path = route(
-    cave.floor,
+    cave,
     cave.entries[0] as number,
     cave.relics[0] as number,
     0
@@ -115,7 +117,7 @@ test('walking someone’s trail credits them once per walker per day', async () 
   const tuesday = MONDAY_NIGHT + DAY;
   assert.equal(caveDate(tuesday).week, date.week);
   const tuesdayPath = route(
-    cave.floor,
+    cave,
     cave.entries[1] as number,
     cave.relics[1] as number,
     1
@@ -138,7 +140,7 @@ test('the first explorer to the relic in each watch earns a bonus', async () => 
   const date = caveDate(MONDAY_NIGHT);
   const cave = await caveOf(store, date.week);
   const path = route(
-    cave.floor,
+    cave,
     cave.entries[0] as number,
     cave.relics[0] as number,
     0

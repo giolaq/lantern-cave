@@ -1,3 +1,5 @@
+import { WATER_COST } from './cave.ts';
+
 export const FLASK_LIGHT = 5;
 export const MAX_PATH = 400;
 
@@ -6,7 +8,8 @@ export const previewWalk = (
   path: readonly number[],
   light: number,
   trod: ReadonlySet<number>,
-  flasks: ReadonlySet<number>
+  flasks: ReadonlySet<number>,
+  water: ReadonlySet<number> = new Set()
 ): { path: number[]; cost: number; gained: number } => {
   let cost = 0;
   let gained = 0;
@@ -16,8 +19,9 @@ export const previewWalk = (
     if (reached.length >= MAX_PATH) break;
     if (!visited.has(tile)) {
       if (!trod.has(tile)) {
-        if (light + gained - cost <= 0) break;
-        cost++;
+        const step = water.has(tile) ? WATER_COST : 1;
+        if (light + gained - cost < step) break;
+        cost += step;
       }
       if (flasks.has(tile)) gained += FLASK_LIGHT;
       visited.add(tile);
