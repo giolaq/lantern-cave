@@ -112,11 +112,14 @@ The lifetime hash `life:{userId}` tracks lit tiles and whether the explorer has 
 | `w:{week}:trod`          | hash       | tile index → first explorer to walk it                            |
 | `w:{week}:d:{day}:fresh` | hash       | tiles first walked that day                                       |
 | `w:{week}:relics`        | hash       | region → first finder                                             |
+| `w:{week}:watches`       | hash       | region:watch → first finder in that six-hour UTC watch            |
 | `w:{week}:leaders`       | sorted set | user id → weekly score                                            |
 | `d:{day}:explorers`      | sorted set | who played that day                                               |
 | `d:{day}:p:{userId}`     | hash       | a player's position, light and finds for the day                  |
 | `streak:{userId}`        | hash       | last day played, current and best streak                          |
 | `names`                  | hash       | user id → username                                                |
+| `ids`                    | hash       | username → user id, to credit trail owners                        |
+| `d:{day}:trail:{userId}` | hash       | walkers who used that explorer's trails that day                  |
 | `posts`                  | hash       | UTC day number → confirmed daily post ID                          |
 | `recaps`                 | hash       | week → final recap ID, or week:day → active map ID                |
 | `post-claims`            | hash       | posts:day or recaps:field → timestamp and unique submission token |

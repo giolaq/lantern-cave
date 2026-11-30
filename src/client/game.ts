@@ -456,10 +456,20 @@ const celebrate = (event: GameEvent, at: number): void => {
     });
     flashAt = performance.now();
     sfx.relic();
-    float(at, event.first ? 'First to the relic!' : 'Relic found', '#ffffff');
+    float(
+      at,
+      event.first
+        ? 'First to the relic!'
+        : event.watch
+        ? `First of the ${event.watch} watch!`
+        : 'Relic found',
+      '#ffffff'
+    );
     toast(
       event.first
-        ? `You are the first to find the relic of ${name}.`
+        ? `You are the first to find the relic of ${name}. +10 bonus.`
+        : event.watch
+        ? `First to the relic this ${event.watch} watch. +10 bonus.`
         : `You found the relic of ${name}.`,
       3400
     );
@@ -725,6 +735,11 @@ const showResult = async (): Promise<void> => {
       'st-tiles-label',
       r.tilesToday === 1 ? 'tile you lit today' : 'tiles you lit today'
     );
+    const trailNote = el('trail-note');
+    trailNote.hidden = r.trailWalkers === 0;
+    trailNote.textContent = `${r.trailWalkers} ${
+      r.trailWalkers === 1 ? 'explorer' : 'explorers'
+    } walked your trails today. +2 each.`;
     setText('st-streak', String(r.streak));
     setText('st-rank', r.rank > 0 ? `#${r.rank}` : '–');
     setText(
