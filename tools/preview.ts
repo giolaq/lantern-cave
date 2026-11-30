@@ -33,6 +33,7 @@ import {
   takeSteps,
 } from '../src/server/core/game.ts';
 import { createMemoryStore } from '../src/server/core/store.ts';
+import { carveInscription } from '../src/server/core/inscription.ts';
 
 const store = createMemoryStore();
 const root = join(import.meta.dirname, '..', 'dist', 'client');
@@ -56,6 +57,10 @@ const seedCrowd = async (): Promise<void> => {
   const now = Date.now();
   const date = caveDate(now);
   const cave = await caveOf(store, date.week);
+  await carveInscription(store, date.dayNum, {
+    text: 'The water on the left is shallow, trust me',
+    by: 'deepwalker',
+  });
   let rand = 7;
   const next = (): number => (rand = (rand * 48271) % 2147483647) / 2147483647;
   for (let n = 0; n < 6; n++) {

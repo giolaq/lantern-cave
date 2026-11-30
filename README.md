@@ -122,6 +122,7 @@ The lifetime hash `life:{userId}` tracks lit tiles and whether the explorer has 
 | `names`                  | hash       | user id → username                                                |
 | `ids`                    | hash       | username → user id, to credit trail owners                        |
 | `d:{day}:trail:{userId}` | hash       | walkers who used that explorer's trails that day                  |
+| `d:{day}:inscription`    | hash       | text and author of the comment carved at that day's entrance      |
 | `posts`                  | hash       | UTC day number → confirmed daily post ID                          |
 | `recaps`                 | hash       | week → final recap ID, or week:day → active map ID                |
 | `post-claims`            | hash       | posts:day or recaps:field → timestamp and unique submission token |

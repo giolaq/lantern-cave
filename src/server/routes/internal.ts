@@ -1,13 +1,33 @@
 import { Hono } from 'hono';
 import type { TriggerResponse, UiResponse } from '@devvit/web/shared';
-import { context } from '@devvit/web/server';
+import { context, reddit, redis } from '@devvit/web/server';
 import { caveDate } from '../../shared/cave.ts';
 import {
   ensureDailyPost,
   ensureRecapPost,
   PostClaimPending,
 } from '../core/post.ts';
-import { postPermalink } from '../core/post-link.ts';
+import { dailyPostId, postPermalink } from '../core/post-link.ts';
+import { carveInscription, pickInscription } from '../core/inscription.ts';
+
+const DAY_MS = 86_400_000;
+
+const isPostId = (id: string): id is `t3_${string}` => id.startsWith('t3_');
+
+/** Carves yesterday's top comment at today's entrance. Never blocks the daily post. */
+const carveYesterday = async (now: number): Promise<void> => {
+  try {
+    const postId = await dailyPostId(redis, now - DAY_MS);
+    if (!postId || !isPostId(postId)) return;
+    const comments = await reddit
+      .getComments({ postId, sort: 'top', limit: 50 })
+      .all();
+    const choice = pickInscription(comments, postId, context.appSlug);
+    if (choice) await carveInscription(redis, caveDate(now).dayNum, choice);
+  } catch (error) {
+    console.error('inscription failed', error);
+  }
+};
 
 const pendingNotice =
   'This post is awaiting confirmation. Try again shortly. If it stays pending, contact the app owner.';
@@ -79,6 +99,7 @@ internal.post('/scheduler/daily-post', async (c) => {
       console.error('weekly recap failed', error);
     }
   }
+  await carveYesterday(Date.now());
   try {
     const post = await ensureDailyPost();
     return c.json({ status: 'ok', postId: post.id, created: post.created });

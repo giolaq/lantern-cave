@@ -43,6 +43,7 @@ import {
 } from '../../shared/lore.ts';
 import { regionInfo, themeFor } from '../../shared/themes.ts';
 import { FLASK_LIGHT, MAX_PATH } from '../../shared/walk.ts';
+import { inscriptionFor } from './inscription.ts';
 import type { Store } from './store.ts';
 
 export const BASE_LIGHT = 30;
@@ -635,13 +636,17 @@ export const getSession = async (
   const cave = await caveOf(store, date.week);
   const s = await loadDay(store, cave, date, player.id);
 
-  const [trodRaw, freshRaw, community, streak, life] = await Promise.all([
-    store.hGetAll(keys.trod(date.week)),
-    store.hGetAll(keys.fresh(date.week, date.dayNum)),
-    communityFor(store, cave, date),
-    streakFor(store, date, player.id),
-    player.id ? store.hMGet(keys.life(player.id), ['tiles', 'freeTrail']) : [],
-  ]);
+  const [trodRaw, freshRaw, community, streak, life, inscription] =
+    await Promise.all([
+      store.hGetAll(keys.trod(date.week)),
+      store.hGetAll(keys.fresh(date.week, date.dayNum)),
+      communityFor(store, cave, date),
+      streakFor(store, date, player.id),
+      player.id
+        ? store.hMGet(keys.life(player.id), ['tiles', 'freeTrail'])
+        : [],
+      inscriptionFor(store, date.dayNum),
+    ]);
   const needsDark = player.id !== null && Number(life[0] ?? 0) === 0;
   const trod = Object.keys(trodRaw).map(Number);
   const seen = revealAround([...trod, s.pos]);
@@ -683,6 +688,7 @@ export const getSession = async (
     canSign: !s.sign,
     trailBy: trailOwner(trodRaw[String(s.pos)], player),
     theme: themeFor(date.dayNum),
+    inscription,
   };
 };
 
@@ -1212,17 +1218,25 @@ export const getSummary = async (
   const cave = await caveOf(store, date.week);
   const theme = themeFor(date.dayNum);
   const region = regionInfo(theme, date.dayIdx);
-  const [community, streak, s, relicFoundBy, lifeTiles, signKindles] =
-    await Promise.all([
-      communityFor(store, cave, date),
-      streakFor(store, date, player.id),
-      loadDay(store, cave, date, player.id),
-      store.hGet(keys.relics(date.week), String(date.dayIdx)),
-      player.id
-        ? store.hGet(keys.life(player.id), 'tiles')
-        : Promise.resolve(undefined),
-      signKindlesFor(store, date.week, player.id),
-    ]);
+  const [
+    community,
+    streak,
+    s,
+    relicFoundBy,
+    lifeTiles,
+    signKindles,
+    inscription,
+  ] = await Promise.all([
+    communityFor(store, cave, date),
+    streakFor(store, date, player.id),
+    loadDay(store, cave, date, player.id),
+    store.hGet(keys.relics(date.week), String(date.dayIdx)),
+    player.id
+      ? store.hGet(keys.life(player.id), 'tiles')
+      : Promise.resolve(undefined),
+    signKindlesFor(store, date.week, player.id),
+    inscriptionFor(store, date.dayNum),
+  ]);
   return {
     type: 'summary',
     todayUrl: null,
@@ -1239,6 +1253,7 @@ export const getSummary = async (
     deedsDone: s.deeds.length,
     signKindles,
     theme,
+    inscription,
   };
 };
 

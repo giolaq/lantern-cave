@@ -119,6 +119,7 @@ export type SessionResponse = {
   trailBy: string | null;
   /** How the cave looks today. */
   theme: ThemeId;
+  inscription: Inscription | null;
 };
 
 export type StepRequest = {
@@ -234,6 +235,7 @@ export type SummaryResponse = {
   /** Kindles received across your signs this expedition. */
   signKindles: number;
   theme: ThemeId;
+  inscription: Inscription | null;
 };
 
 export type RecapRegion = {
@@ -278,6 +280,12 @@ export type RecapResponse = {
   topSign: { phrase: string; by: string; kindles: number } | null;
   /** Link to today's descent, when the subreddit has one. */
   todayUrl: string | null;
+};
+
+/** Yesterday's top comment, carved at today's entrance. */
+export type Inscription = {
+  text: string;
+  by: string;
 };
 
 export type ErrorResponse = {
