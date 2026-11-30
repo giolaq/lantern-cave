@@ -3022,6 +3022,11 @@ const loadSession = sessionLoader(
     refreshHud();
     if ((s.done && light <= 0) || spentLastLight) void showResult();
     else if (wasRecovering) toast('Your saved position is restored.');
+    else if (s.firstVisit && s.inscription)
+      toast(
+        `Carved at the entrance: “${s.inscription.text}” u/${s.inscription.by}`,
+        5200
+      );
     else if (s.firstVisit && s.loggedIn && s.community.goal.warmedToday)
       toast(
         `Yesterday’s explorers reached their goal: +${s.community.goal.light} light today.`,

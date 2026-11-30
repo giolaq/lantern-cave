@@ -51,7 +51,11 @@ const load = async (): Promise<void> => {
         ? `goal reached: +${goal.light} light tomorrow`
         : `goal ${goal.mapped}/${goal.needed} tiles for +${goal.light} light tomorrow`;
     el('sub').textContent = `${who} · ${relic} · ${goalText}`;
-    if (goal.warmedToday)
+    if (s.inscription)
+      el(
+        'blurb'
+      ).textContent = `Carved at the entrance: “${s.inscription.text}” u/${s.inscription.by}`;
+    else if (goal.warmedToday)
       el(
         'blurb'
       ).textContent = `Yesterday’s explorers reached their goal: +${goal.light} light today.`;
