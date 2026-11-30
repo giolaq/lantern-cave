@@ -1035,10 +1035,10 @@ export const getRecap = async (
     open,
     trod,
     unwalked,
-    // Only relics somebody reached; the rest stay secret until the week ends.
+    // Only relics somebody reached on a day that has ended; the rest stay secret until the week ends.
     relics: cave.relics
       .slice(0, open)
-      .filter((_, r) => final || finders[r] !== null),
+      .filter((_, r) => final || (finders[r] !== null && r < date.dayIdx)),
     regions,
     explorers,
     mapped: trod.length,

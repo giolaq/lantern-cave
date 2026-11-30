@@ -665,10 +665,18 @@ test('the recap shows only walked tiles while the week runs, and the whole cave 
     found.regions[0]?.relicByAvatar,
     'https://i.redd.it/snoovatar/bo.png'
   );
-  assert.deepEqual(found.relics, [cave.relics[0]]);
+  // Today's relic stays hidden on the map until the day ends, even once found.
+  assert.deepEqual(found.relics, []);
   assert.equal(found.explorers, 2);
   assert.equal(found.leaders[0]?.name, 'bo');
   assert.match(recapTitle(date.week, MONDAY), /so far/);
+
+  const tuesday = MONDAY + DAY;
+  await store.hSet(`w:${date.week}:relics`, { '1': 'ada' });
+  const nextDay = await getRecap(store, date.week, tuesday);
+  assert.equal(nextDay.open, 2);
+  assert.equal(nextDay.regions[1]?.relicBy, 'ada');
+  assert.deepEqual(nextDay.relics, [cave.relics[0]]);
 
   const later = MONDAY + 7 * DAY;
   const closed = await getRecap(store, date.week, later);
