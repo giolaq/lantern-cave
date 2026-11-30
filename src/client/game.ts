@@ -38,6 +38,7 @@ import { sessionLoader } from './session-loader.ts';
 import { createWalkHints } from './walk-hints.ts';
 import { isMuted, setMuted, setSoundTheme, sfx, unlockSound } from './sound.ts';
 import { previewWalk } from '../shared/walk.ts';
+import { adviceText, lowLightAdvice } from '../shared/advice.ts';
 import { reportCheckpoint } from './journey.ts';
 
 // ---- Elements ---------------------------------------------------------------
@@ -253,6 +254,30 @@ const toast = (message: string, ms = 2600): void => {
   toastTimer = window.setTimeout(() => toastEl.classList.remove('show'), ms);
 };
 
+const LOW_LIGHT = 5;
+
+/** Where the remaining light can still earn something, from what the explorer can see. */
+const lowLightTip = (): string => {
+  const today = session?.dayIdx ?? 0;
+  const relicDeed = deeds.find((d) => d.id === 'relic');
+  const depthDeed = deeds.find((d) => d.id === 'depth');
+  let relic: number | null = null;
+  if (relicDeed && !relicDeed.done)
+    for (const r of relics.values()) if (r.region === today) relic = r.idx;
+  return adviceText(
+    lowLightAdvice({
+      pos,
+      light,
+      isFloor: (i) => kind.get(i) === FLOOR,
+      trod,
+      flasks,
+      relic,
+      depthRow:
+        depthDeed && !depthDeed.done ? (today + 1) * REGION_H - 1 : null,
+    })
+  );
+};
+
 const currentTip = (): string => {
   if (!session) return '';
   if (tipOverride) return tipOverride;
@@ -263,6 +288,7 @@ const currentTip = (): string => {
   if (!burnedToday && session.walkLessons.dark)
     return 'Tap a tile to walk. Dark tiles cost 1 light.';
   if (hint.near) return 'The flame is straining. Something is very close.';
+  if (light <= LOW_LIGHT) return lowLightTip();
   if (trailBy)
     return `You are walking u/${trailBy}’s trail. It costs no light.`;
   if (hint.dir !== null) return 'The flame leans toward today’s relic.';
@@ -319,7 +345,7 @@ const refreshHud = (bump = false): void => {
     session.community.explorersToday
   } exploring`;
   reportCheckpoint(session, 'entry');
-  const low = session.loggedIn && light > 0 && light <= 5;
+  const low = session.loggedIn && light > 0 && light <= LOW_LIGHT;
   const spent = session.loggedIn && light <= 0;
   lightEl.classList.toggle('low', low);
   lightEl.classList.toggle('empty', spent);
@@ -535,11 +561,13 @@ const walkTo = async (target: number): Promise<void> => {
       float(out.pos, `+${out.trodNew.length} lit`, 'rgba(236,229,211,0.9)');
     for (const event of out.events) celebrate(event, out.pos);
     const gained = out.light > light;
+    const dimmed = light > LOW_LIGHT && out.light <= LOW_LIGHT && out.light > 0;
     if (out.trodNew.length > 0) burnedToday = true;
     pos = out.pos;
     light = out.light;
     hint = out.hint;
     renderDeeds(out.events.find((e) => e.type === 'deed')?.id);
+    if (dimmed && out.events.length === 0) toast(lowLightTip(), 4200);
     if (light <= 0 && out.trodNew.length > 0) {
       sfx.out();
       window.setTimeout(() => void showResult(), 1300);
