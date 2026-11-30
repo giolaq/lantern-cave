@@ -182,6 +182,8 @@ export type ResultResponse = {
   started: boolean;
   /** True once today's result has been posted as a comment. */
   shared: boolean;
+  /** The shape of today's walk as emoji, without positions. Empty before the first step. */
+  route: string;
   /** The snapshot of current progress available to share. */
   shareText: string;
 };

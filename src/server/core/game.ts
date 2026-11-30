@@ -154,6 +154,43 @@ type DayState = {
   /** True once today's sign is placed. */
   sign: boolean;
   shared: boolean;
+  /** Today's walk, one letter per step: d dark, f free, o flask, r relic. */
+  log: string;
+};
+
+const MAX_LOG = 400;
+const ROUTE_CELLS = 12;
+const ROUTE_EMOJI: Record<string, string> = {
+  r: '💎',
+  o: '🛢️',
+  d: '🟨',
+  f: '⬛',
+};
+
+/**
+ * The shape of a day's walk in at most twelve emoji: dark pushes, free trails,
+ * flasks and the relic, in order. It never says where anything is.
+ */
+export const routeCard = (log: string): string => {
+  if (log.length === 0) return '';
+  const cells = Math.min(ROUTE_CELLS, log.length);
+  let out = '';
+  for (let c = 0; c < cells; c++) {
+    const chunk = log.slice(
+      Math.floor((c * log.length) / cells),
+      Math.floor(((c + 1) * log.length) / cells)
+    );
+    const dark = [...chunk].filter((ch) => ch === 'd').length;
+    const key = chunk.includes('r')
+      ? 'r'
+      : chunk.includes('o')
+      ? 'o'
+      : dark * 2 >= chunk.length
+      ? 'd'
+      : 'f';
+    out += ROUTE_EMOJI[key];
+  }
+  return out;
 };
 
 const parseList = (s: string | undefined): number[] =>
@@ -186,6 +223,7 @@ const loadDay = async (
       deeds: [],
       sign: false,
       shared: false,
+      log: '',
     };
   }
   return {
@@ -200,6 +238,7 @@ const loadDay = async (
     deeds: (raw.deeds ?? '').split(',').filter(Boolean) as DeedId[],
     sign: raw.sign === '1',
     shared: raw.shared === '1',
+    log: raw.log ?? '',
   };
 };
 
@@ -220,6 +259,7 @@ const saveDay = async (
     deeds: s.deeds.join(','),
     sign: s.sign ? '1' : '0',
     shared: s.shared ? '1' : '0',
+    log: s.log.slice(0, MAX_LOG),
   });
 };
 
@@ -581,6 +621,7 @@ export const takeSteps = async (
     }
     confirmedSteps++;
     s.pos = next;
+    let mark = trodNew.includes(next) ? 'd' : 'f';
     trailBy = walkedBefore ? trailOwner(already[n], player) : null;
     if (trailBy) owners.add(trailBy);
 
@@ -591,6 +632,7 @@ export const takeSteps = async (
     ) {
       s.flasks.push(next);
       s.light += FLASK_LIGHT;
+      mark = 'o';
       events.push({ type: 'flask', idx: next, light: FLASK_LIGHT });
     }
     if (cave.relics[region] === next) {
@@ -601,6 +643,7 @@ export const takeSteps = async (
       );
       if (region === date.dayIdx && !s.relic) {
         s.relic = true;
+        mark = 'r';
         const watch = watchOf(nowMs);
         const firstInWatch = await store.hSetNX(
           keys.watches(date.week),
@@ -619,6 +662,7 @@ export const takeSteps = async (
         events.push({ type: 'relic', region, first: true, watch: null });
       }
     }
+    if (s.log.length < MAX_LOG) s.log += mark;
   }
 
   if (confirmedSteps > 0) {
@@ -852,6 +896,7 @@ export const getResult = async (
     title: rankFor(Number(lifeTiles ?? 0)),
     started: s.started,
     shared: s.shared,
+    route: routeCard(s.log),
   };
   return { ...result, shareText: shareText(result, date.dayIdx) };
 };
@@ -893,6 +938,7 @@ export const shareText = (
   return [
     `🏮 **Lantern · Day ${dayIdx + 1} · ${r.todayRegion}**`,
     `${bar} ${r.tilesToday} ${r.tilesToday === 1 ? 'tile' : 'tiles'} lit`,
+    ...(r.route ? [`🧭 ${r.route}`] : []),
     `${deeds} ${done}/${r.deeds.length} deeds${
       r.relicToday ? ' · relic found' : ''
     }`,
