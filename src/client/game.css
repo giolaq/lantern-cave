@@ -333,6 +333,10 @@ body {
   color: var(--ink-dim);
 }
 
+.goal-note {
+  color: var(--warm);
+}
+
 .leaders {
   margin: 14px 0 0;
   padding: 0;

@@ -55,6 +55,16 @@ export type Community = {
   /** Total floor tiles across the open regions. */
   total: number;
   explorersToday: number;
+  /** Today's shared goal: light enough of today's region to warm tomorrow's lanterns. */
+  goal: {
+    /** Tiles walked in today's region so far. */
+    mapped: number;
+    needed: number;
+    /** Extra light everyone gets tomorrow if the goal is met. */
+    light: number;
+    /** True when yesterday's goal was met, so today's lanterns are warmer. */
+    warmedToday: boolean;
+  };
 };
 
 /** True while the explorer still needs to learn that kind of step. */

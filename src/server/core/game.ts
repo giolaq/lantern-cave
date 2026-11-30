@@ -48,6 +48,10 @@ export const BASE_LIGHT = 30;
 /** Quiet subreddits get more light so one explorer can still make progress. */
 export const QUIET_LIGHT = 60;
 export const QUIET_THRESHOLD = 10;
+/** Share of a region's floor the community must light in its day to warm tomorrow's lanterns. */
+export const GOAL_SHARE = 0.4;
+/** Extra light for everyone the day after the community reaches its goal. */
+export const GOAL_LIGHT = 10;
 export { FLASK_LIGHT };
 export const RELIC_SCORE = 10;
 export const DEED_SCORE = 5;
@@ -196,9 +200,44 @@ export const routeCard = (log: string): string => {
 const parseList = (s: string | undefined): number[] =>
   s ? s.split(',').filter(Boolean).map(Number) : [];
 
+/** Floor tiles anyone has walked in one region of one week. */
+const regionMapped = async (
+  store: Store,
+  week: number,
+  region: number
+): Promise<number> => {
+  const trod = await store.hGetAll(keys.trod(week));
+  let n = 0;
+  for (const idx of Object.keys(trod))
+    if (regionOf(Number(idx)) === region) n++;
+  return n;
+};
+
+const goalNeeded = (cave: Cave, region: number): number =>
+  Math.ceil((cave.floorCounts[region] as number) * GOAL_SHARE);
+
+/** True when yesterday's explorers lit enough of yesterday's region. Monday looks back at last week's deepest region. */
+const goalMetYesterday = async (
+  store: Store,
+  date: CaveDate
+): Promise<boolean> => {
+  const week = date.dayIdx === 0 ? date.week - 1 : date.week;
+  const region = date.dayIdx === 0 ? REGION_COUNT - 1 : date.dayIdx - 1;
+  // A week nobody opened has no seed; do not create one just to look back.
+  if (!(await store.hGet('seeds', String(week)))) return false;
+  const cave = await caveOf(store, week);
+  return (await regionMapped(store, week, region)) >= goalNeeded(cave, region);
+};
+
 const maxLightFor = async (store: Store, date: CaveDate): Promise<number> => {
-  const yesterday = await store.zCard(keys.explorers(date.dayNum - 1));
-  return yesterday < QUIET_THRESHOLD ? QUIET_LIGHT : BASE_LIGHT;
+  const [yesterday, warmed] = await Promise.all([
+    store.zCard(keys.explorers(date.dayNum - 1)),
+    goalMetYesterday(store, date),
+  ]);
+  return (
+    (yesterday < QUIET_THRESHOLD ? QUIET_LIGHT : BASE_LIGHT) +
+    (warmed ? GOAL_LIGHT : 0)
+  );
 };
 
 const loadDay = async (
@@ -433,11 +472,23 @@ const communityFor = async (
 ): Promise<Community> => {
   let total = 0;
   for (let r = 0; r <= date.dayIdx; r++) total += cave.floorCounts[r] as number;
-  const [mapped, explorersToday] = await Promise.all([
+  const [mapped, explorersToday, today, warmed] = await Promise.all([
     store.hLen(keys.trod(date.week)),
     store.zCard(keys.explorers(date.dayNum)),
+    regionMapped(store, date.week, date.dayIdx),
+    goalMetYesterday(store, date),
   ]);
-  return { mapped: Math.min(mapped, total), total, explorersToday };
+  return {
+    mapped: Math.min(mapped, total),
+    total,
+    explorersToday,
+    goal: {
+      mapped: today,
+      needed: goalNeeded(cave, date.dayIdx),
+      light: GOAL_LIGHT,
+      warmedToday: warmed,
+    },
+  };
 };
 
 const streakFor = async (
