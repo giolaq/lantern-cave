@@ -150,6 +150,8 @@ const server = createServer(async (req, res) => {
           const n = toIdx(x, y);
           if (cave.floor[n] !== 1 || prev.has(n) || regionOf(n) > date.dayIdx)
             continue;
+          // Rubble stops a walk, so go around it.
+          if (cave.rubble.has(n)) continue;
           prev.set(n, cur);
           queue.push(n);
         }
@@ -162,13 +164,13 @@ const server = createServer(async (req, res) => {
       )
         path.unshift(at);
       path.pop();
-      // A helper lights the way so the explorer keeps their light.
-      await takeSteps(
-        store,
-        { id: 't2_pathlighter', name: 'pathlighter' },
-        path,
-        Date.now()
-      );
+      // A helper lights the way so the explorer keeps their light. Deep water
+      // costs 2, so the helper refills between legs of a long route.
+      const helper = { id: 't2_pathlighter', name: 'pathlighter' };
+      for (let leg = 0; leg < path.length; leg += 20) {
+        await refillLight(store, helper, Date.now());
+        await takeSteps(store, helper, path.slice(leg, leg + 20), Date.now());
+      }
       const out = await takeSteps(
         store,
         { id: player.id, name: player.name },
