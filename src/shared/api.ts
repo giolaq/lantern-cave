@@ -20,7 +20,14 @@ export type RelicView = {
 
 export type GameEvent =
   | { type: 'flask'; idx: number; light: number }
-  | { type: 'relic'; region: number; first: boolean }
+  | {
+      type: 'relic';
+      region: number;
+      /** First explorer ever to reach this relic. */
+      first: boolean;
+      /** The six-hour watch this explorer was first in, earning the bonus. */
+      watch: 'night' | 'dawn' | 'day' | 'dusk' | null;
+    }
   | { type: 'deed'; id: DeedId; score: number };
 
 /** A sign left on the map by an explorer, with a phrase from SIGN_PHRASES. */
@@ -160,6 +167,8 @@ export type ResultResponse = {
   bestStreak: number;
   relicToday: boolean;
   relicFoundBy: string | null;
+  /** Explorers who walked a trail this player lit, today. */
+  trailWalkers: number;
   community: Community;
   leaders: LeaderRow[];
   todayRegion: string;

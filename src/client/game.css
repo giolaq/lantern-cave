@@ -321,6 +321,12 @@ body {
   font-size: 13px;
 }
 
+.trail-note {
+  margin: -4px 0 10px;
+  font-size: 13px;
+  color: var(--warm);
+}
+
 .mapped-sub {
   margin-top: 6px;
   font-size: 12px;

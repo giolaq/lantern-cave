@@ -54,6 +54,14 @@ export const DEED_SCORE = 5;
 /** Kindling a sign warms both sides: score for its author, light for the reader. */
 export const KINDLE_SCORE = 2;
 export const KINDLE_LIGHT = 1;
+/** Extra score for the first explorer to reach today's relic in each six-hour watch. */
+export const FIRST_BONUS = 10;
+/** Score for each explorer who walks a trail you lit, once per walker per day. */
+export const TRAIL_SCORE = 2;
+const WATCH_NAMES = ['night', 'dawn', 'day', 'dusk'] as const;
+/** The six-hour watch (UTC) a moment falls in, so the first-finder bonus is not won by one time zone. */
+export const watchOf = (nowMs: number): (typeof WATCH_NAMES)[number] =>
+  WATCH_NAMES[Math.floor((new Date(nowMs).getUTCHours() % 24) / 6)] ?? 'night';
 const MAX_OTHERS = 12;
 
 /** A rule the player ran into. The message is safe to show them. */
@@ -91,8 +99,14 @@ export const keys = {
   trod: (week: number) => `w:${week}:trod`,
   fresh: (week: number, day: number) => `w:${week}:d:${day}:fresh`,
   relics: (week: number) => `w:${week}:relics`,
+  /** Field `${region}:${watch}` -> first explorer to reach that relic in that watch. */
+  watches: (week: number) => `w:${week}:watches`,
   leaders: (week: number) => `w:${week}:leaders`,
   names: () => `names`,
+  /** Username -> user id, so trail owners can be credited. */
+  ids: () => `ids`,
+  /** Walker id -> '1' for everyone who walked this explorer's trails today. */
+  trailWalkers: (day: number, id: string) => `d:${day}:trail:${id}`,
   explorers: (day: number) => `d:${day}:explorers`,
   player: (day: number, id: string) => `d:${day}:p:${id}`,
   streak: (id: string) => `streak:${id}`,
@@ -422,7 +436,32 @@ const markPlayed = async (
       score: nowMs,
     }),
     store.hSet(keys.names(), { [player.id]: player.name }),
+    store.hSet(keys.ids(), { [player.name]: player.id }),
   ]);
+};
+
+/** Thanks the explorers whose trails a walk used: score once per walker per owner per day. */
+const creditTrails = async (
+  store: Store,
+  date: CaveDate,
+  walker: Player & { id: string },
+  owners: Set<string>
+): Promise<void> => {
+  if (owners.size === 0) return;
+  const names = [...owners];
+  const ids = await store.hMGet(keys.ids(), names);
+  await Promise.all(
+    ids.map(async (ownerId) => {
+      if (!ownerId || ownerId === walker.id) return;
+      const first = await store.hSetNX(
+        keys.trailWalkers(date.dayNum, ownerId),
+        walker.id,
+        '1'
+      );
+      if (first === 1)
+        await store.zIncrBy(keys.leaders(date.week), ownerId, TRAIL_SCORE);
+    })
+  );
 };
 
 export const getSession = async (
@@ -499,6 +538,7 @@ export const takeSteps = async (
   let stopped = false;
   let scoreGain = 0;
   let trailBy: string | null = null;
+  const owners = new Set<string>();
 
   const steps = path.slice(0, MAX_PATH);
   const already =
@@ -542,6 +582,7 @@ export const takeSteps = async (
     confirmedSteps++;
     s.pos = next;
     trailBy = walkedBefore ? trailOwner(already[n], player) : null;
+    if (trailBy) owners.add(trailBy);
 
     const region = regionOf(next);
     if (
@@ -560,11 +601,22 @@ export const takeSteps = async (
       );
       if (region === date.dayIdx && !s.relic) {
         s.relic = true;
-        scoreGain += RELIC_SCORE;
-        events.push({ type: 'relic', region, first: first === 1 });
+        const watch = watchOf(nowMs);
+        const firstInWatch = await store.hSetNX(
+          keys.watches(date.week),
+          `${region}:${watch}`,
+          player.name
+        );
+        scoreGain += RELIC_SCORE + (firstInWatch === 1 ? FIRST_BONUS : 0);
+        events.push({
+          type: 'relic',
+          region,
+          first: first === 1,
+          watch: firstInWatch === 1 ? watch : null,
+        });
       } else if (first === 1) {
         scoreGain += RELIC_SCORE;
-        events.push({ type: 'relic', region, first: true });
+        events.push({ type: 'relic', region, first: true, watch: null });
       }
     }
   }
@@ -575,6 +627,7 @@ export const takeSteps = async (
     const writes: Promise<unknown>[] = [
       saveDay(store, date, player.id, s),
       markPlayed(store, date, player, nowMs),
+      creditTrails(store, date, player, owners),
     ];
     const lifeKey = keys.life(player.id);
     const walkedFree = confirmedSteps > trodNew.length;
@@ -752,6 +805,7 @@ export const getResult = async (
     streak,
     relicFoundBy,
     lifeTiles,
+    trailWalkers,
   ] = await Promise.all([
     store.zScore(leadersKey, player.id),
     store.zRank(leadersKey, player.id),
@@ -762,6 +816,7 @@ export const getResult = async (
     streakFor(store, date, player.id),
     store.hGet(keys.relics(date.week), String(date.dayIdx)),
     store.hGet(keys.life(player.id), 'tiles'),
+    store.hLen(keys.trailWalkers(date.dayNum, player.id)),
   ]);
   const leaderNames = top.map((m) => names[m.member] ?? 'someone');
   const leaderAvatars = await avatarsOf(store, leaderNames);
@@ -782,6 +837,7 @@ export const getResult = async (
     bestStreak: streak.best,
     relicToday: s.relic,
     relicFoundBy: relicFoundBy ?? null,
+    trailWalkers,
     community,
     leaders,
     todayRegion: regionInfo(themeFor(date.dayNum), date.dayIdx).name,
@@ -827,6 +883,12 @@ export const shareText = (
       ? Math.round((r.community.mapped / r.community.total) * 100)
       : 0;
   const last = [r.title.title, `🗺️ ${pct}% mapped together`];
+  if (r.trailWalkers > 0)
+    last.unshift(
+      `🤝 ${r.trailWalkers} ${
+        r.trailWalkers === 1 ? 'explorer' : 'explorers'
+      } walked my trail`
+    );
   if (r.streak > 1) last.unshift(`🔥 ${r.streak}-day streak`);
   return [
     `🏮 **Lantern · Day ${dayIdx + 1} · ${r.todayRegion}**`,
