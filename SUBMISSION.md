@@ -2,6 +2,12 @@
 
 Draft for Reddit's Game of the Day hackathon (Devpost). Submissions close **Tuesday 8 December 2026, 6:00 pm PT**. Nothing here has been submitted.
 
+## Installed build on 30 November 2026
+
+Lantern **v0.0.2** is installed on [r/lantern_cave_dev](https://www.reddit.com/r/lantern_cave_dev/). It was built from [main at f40b3e5](https://github.com/giolaq/lantern-cave/commit/f40b3e5), which passed CI and Lint on GitHub, 55 unit tests, type checks and the build. It replaces v0.0.1.12 (uploaded 12 November). The notes below that say the installed build predates first-move hints, View progress, snapshot sharing or Journeys no longer apply: v0.0.2 includes them, plus Snoovatars, the weekly map post, the emoji share card and comments posted as the player.
+
+During a playtest just before this upload, the owner confirmed that a shared result appears on Reddit as a comment under their own name. No non-moderator, mobile or rollover check has been run on v0.0.2 yet.
+
 ## Rehearsal on 20 November 2026
 
 | Entry link                                                                                                                              | What was verified                                                                                                                                                             |
@@ -22,7 +28,7 @@ The built browser preview also passed at 320 × 568 and 1024 × 768. From an old
 
 - [ ] From a non-moderator account, follow the demo permalink on desktop and in the iOS and Android Reddit clients. Walk, reopen, check saved light and position, and verify one result comment. Recheck the same link after a daily reset and a Monday rollover. [Demo verification](https://github.com/giolaq/lantern-cave/issues/6)
 - [ ] Run the proposed five-day playtest with 10–20 players. Record actual participation, session length and whether players recognize shared trails. Add an existing populated recap permalink once verified. [Playtest](https://github.com/giolaq/lantern-cave/issues/7)
-- [ ] Confirm the revision served by the intended demo. Compare its README and description with that playable build, including the entry button, first move, flair, Snoovatars and results. Confirm all required links are accessible to judges.
+- [ ] Confirm the intended demo serves v0.0.2 (or whichever build is final). Compare its README and description with that playable build, including the entry button, first move, flair, Snoovatars and results. Confirm all required links are accessible to judges.
 - [ ] Assemble the description, app listing, test subreddit, playable post and root README for owner review by 7 December. The video and public repository link are optional. [Official submission requirements](https://redditgameofday2026.devpost.com/rules)
 
 ## Tagline
