@@ -45,7 +45,16 @@ const load = async (): Promise<void> => {
     const relic = s.relicFoundBy
       ? `relic found by u/${s.relicFoundBy}`
       : 'relic still hidden';
-    el('sub').textContent = `${who} · ${relic}`;
+    const goal = s.community.goal;
+    const goalText =
+      goal.mapped >= goal.needed
+        ? `goal reached: +${goal.light} light tomorrow`
+        : `goal ${goal.mapped}/${goal.needed} tiles for +${goal.light} light tomorrow`;
+    el('sub').textContent = `${who} · ${relic} · ${goalText}`;
+    if (goal.warmedToday)
+      el(
+        'blurb'
+      ).textContent = `Yesterday’s explorers reached their goal: +${goal.light} light today.`;
     const mine: string[] = [];
     if (s.rankTitle) mine.push(s.rankTitle);
     if (s.light !== null) mine.push(`${s.light} light left`);

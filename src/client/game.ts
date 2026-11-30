@@ -806,6 +806,14 @@ const showResult = async (): Promise<void> => {
       } today · ${r.community.mapped} of ${r.community.total} tiles walked`
     );
 
+    const goal = r.community.goal;
+    setText(
+      'goal-note',
+      goal.mapped >= goal.needed
+        ? `Goal reached: everyone gets +${goal.light} light tomorrow.`
+        : `Today’s goal: ${goal.mapped} of ${goal.needed} tiles in ${r.todayRegion}. Reach it and everyone gets +${goal.light} light tomorrow.`
+    );
+
     const list = el('leaders');
     list.replaceChildren();
     r.leaders.forEach((row, i) => {
@@ -2898,6 +2906,11 @@ const loadSession = sessionLoader(
     refreshHud();
     if ((s.done && light <= 0) || spentLastLight) void showResult();
     else if (wasRecovering) toast('Your saved position is restored.');
+    else if (s.firstVisit && s.loggedIn && s.community.goal.warmedToday)
+      toast(
+        `Yesterday’s explorers reached their goal: +${s.community.goal.light} light today.`,
+        3800
+      );
   },
   (state) => {
     if (state !== 'loading') retryBtn.hidden = state === 'ready';
