@@ -6,10 +6,21 @@ export type Tiles = {
   wall: number[];
   /** Deep water among the floor: a dark water tile costs 2 light. */
   water: number[];
-  /** Rubble blocking the way, until two explorers clear it. */
-  rubble: number[];
-  /** Rubble one explorer has already loosened. */
-  loose: number[];
+};
+
+/** Light an explorer left on a tile for the next one to pick up. */
+export type LampView = {
+  idx: number;
+  light: number;
+  by: string;
+  mine: boolean;
+};
+
+export type LampResponse = {
+  type: 'lamp';
+  lamp: LampView;
+  /** The explorer's light after leaving the lamp. */
+  light: number;
 };
 
 /** Where the lantern flame leans: 0 = east, counting clockwise in eighths. null = no pull. */
@@ -38,14 +49,7 @@ export type GameEvent =
     }
   | { type: 'deed'; id: DeedId; score: number }
   | { type: 'echo'; region: number; first: boolean }
-  | {
-      type: 'rubble';
-      idx: number;
-      /** loose: you loosened it; wait: you need someone else; clear: cleared together. */
-      state: 'loose' | 'wait' | 'clear';
-      /** Who loosened it, when you cleared it. */
-      with: string | null;
-    };
+  | { type: 'lamp'; idx: number; light: number; by: string };
 
 /** A sign left on the map by an explorer, with a phrase from SIGN_PHRASES. */
 export type SignView = {
@@ -111,6 +115,9 @@ export type SessionResponse = {
   community: Community;
   streak: number;
   signs: SignView[];
+  lamps: LampView[];
+  /** False once today's lamp has been left. */
+  canLamp: boolean;
   others: OtherView[];
   deeds: DeedView[];
   /** False once today's sign has been placed. */
@@ -139,6 +146,7 @@ export type StepResponse = {
   /** True when the server stopped the walk early (out of light or an illegal step). */
   stopped: boolean;
   signs: SignView[];
+  lamps: LampView[];
   deeds: DeedView[];
   trailBy: string | null;
 };
@@ -197,6 +205,12 @@ export type ResultResponse = {
   relicFoundBy: string | null;
   /** Explorers who walked a trail this player lit, today. */
   trailWalkers: number;
+  /** Explorers who picked up this player's lamps this week. */
+  lampCarriers: string[];
+  /** True when the player can still leave today's lamp. */
+  canLamp: boolean;
+  /** Light left in the lantern now. */
+  light: number;
   community: Community;
   leaders: LeaderRow[];
   todayRegion: string;

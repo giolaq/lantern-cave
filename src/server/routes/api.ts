@@ -20,6 +20,7 @@ import {
   getSession,
   getSummary,
   kindleSign,
+  leaveLamp,
   placeSign,
   refillLight,
   releaseShare,
@@ -218,6 +219,21 @@ api.post('/kindle', async (c) => {
     if (error instanceof GameError) return c.json(fail(error.message), 400);
     console.error('kindle failed', error);
     return c.json(fail('The spark did not catch. Try again.'), 500);
+  }
+});
+
+api.post('/lamp', async (c) => {
+  try {
+    const player = await currentPlayer();
+    if (!player.id)
+      return c.json(fail('Log in to Reddit to leave a lamp.'), 401);
+    return c.json(
+      await leaveLamp(redis, { id: player.id, name: player.name }, Date.now())
+    );
+  } catch (error) {
+    if (error instanceof GameError) return c.json(fail(error.message), 400);
+    console.error('lamp failed', error);
+    return c.json(fail('The lamp would not stay lit. Try again.'), 500);
   }
 });
 

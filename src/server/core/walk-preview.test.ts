@@ -27,10 +27,9 @@ for (const [name, light, litFlask, alreadyCollected, steps] of [
           regionOf(tile) === 0 &&
           cave.floor[tile] &&
           !cave.flasks[0]?.includes(tile) &&
-          !cave.rubble.has(tile) &&
           !cave.water.has(tile)
       );
-    // A flask with two plain floor neighbours, so water and rubble stay out of the way.
+    // A flask with two plain floor neighbours, so water stays out of the way.
     const flask = cave.flasks[0]?.find((f) => plainNeighbors(f).length >= 2);
     assert.ok(flask !== undefined);
     const neighbors = plainNeighbors(flask);

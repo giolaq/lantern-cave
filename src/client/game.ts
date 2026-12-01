@@ -3,6 +3,8 @@ import type {
   GameEvent,
   Hint,
   KindleResponse,
+  LampResponse,
+  LampView,
   RefillResponse,
   OtherView,
   RelicView,
@@ -37,7 +39,7 @@ import { nextOpening, resultOpeningFor } from './result-countdown.ts';
 import { sessionLoader } from './session-loader.ts';
 import { createWalkHints } from './walk-hints.ts';
 import { isMuted, setMuted, setSoundTheme, sfx, unlockSound } from './sound.ts';
-import { previewWalk, walkedTiles } from '../shared/walk.ts';
+import { previewWalk } from '../shared/walk.ts';
 import { adviceText, lowLightAdvice } from '../shared/advice.ts';
 import { reportCheckpoint } from './journey.ts';
 
@@ -62,6 +64,7 @@ const retryBtn = el<HTMLButtonElement>('retry-btn');
 const toastEl = el('toast');
 const endBtn = el<HTMLButtonElement>('end-btn');
 const signBtn = el<HTMLButtonElement>('sign-btn');
+const lampBtn = el<HTMLButtonElement>('lamp-btn');
 const veilEl = el<HTMLDialogElement>('veil');
 const deedsEl = el<HTMLButtonElement>('deeds');
 const deedListEl = el('deed-list');
@@ -86,8 +89,9 @@ const fresh = new Set<number>();
 const mine = new Set<number>();
 const flasks = new Set<number>();
 const water = new Set<number>();
-/** Rubble still in the way: true once one explorer has loosened it. */
-const rubble = new Map<number, boolean>();
+/** Light other explorers left on tiles, waiting to be picked up. */
+const lamps = new Map<number, LampView>();
+let canLamp = false;
 const relics = new Map<number, RelicView>();
 const signs = new Map<number, SignView>();
 let others: OtherView[] = [];
@@ -169,11 +173,6 @@ const absorbTiles = (tiles: Tiles, now: number): void => {
     kind.set(i, WALL);
   }
   for (const i of tiles.water) water.add(i);
-  const blocked = new Set(tiles.rubble);
-  const loose = new Set(tiles.loose);
-  // Tiles reported without rubble have been cleared.
-  for (const i of tiles.floor) if (!blocked.has(i)) rubble.delete(i);
-  for (const i of blocked) rubble.set(i, loose.has(i));
 };
 
 // ---- Effects ----------------------------------------------------------------
@@ -265,6 +264,12 @@ const toast = (message: string, ms = 2600): void => {
 
 const LOW_LIGHT = 5;
 
+/** Light in lamps the player can pick up, by tile. Your own lamps stay put. */
+const othersLamps = (): Map<number, number> =>
+  new Map(
+    [...lamps.values()].filter((l) => !l.mine).map((l) => [l.idx, l.light])
+  );
+
 /** Where the remaining light can still earn something, from what the explorer can see. */
 const lowLightTip = (): string => {
   const today = session?.dayIdx ?? 0;
@@ -280,6 +285,7 @@ const lowLightTip = (): string => {
       isFloor: (i) => kind.get(i) === FLOOR,
       trod,
       flasks,
+      lamps: new Set(othersLamps().keys()),
       relic,
       depthRow:
         depthDeed && !depthDeed.done ? (today + 1) * REGION_H - 1 : null,
@@ -379,6 +385,12 @@ const refreshHud = (bump = false): void => {
   endBtn.hidden = !session.loggedIn;
   endBtn.disabled = busy;
   signBtn.disabled = busy;
+  lampBtn.hidden =
+    !session.loggedIn || !canLamp || light < 1 || lamps.has(pos) || busy;
+  lampBtn.setAttribute(
+    'aria-label',
+    `Leave ${Math.min(light, LAMP_MAX)} light here as a lamp`
+  );
   deedsEl.hidden = !session.loggedIn;
 
   const nearby = busy ? [] : nearbySigns();
@@ -447,8 +459,6 @@ const findPath = (from: number, to: number): number[] | null => {
       if (x < 0 || y < 0 || x >= CAVE_W || y >= CAVE_H) continue;
       const n = toIdx(x, y);
       if (kind.get(n) !== FLOOR) continue;
-      // Rubble can only be the end of a walk: you push it, you cannot pass it.
-      if (rubble.has(n) && n !== to) continue;
       const next =
         cost + 1 + (trod.has(n) ? 0 : water.has(n) ? DARK * 2 : DARK);
       if (next < (best.get(n) ?? Infinity)) {
@@ -530,30 +540,15 @@ const celebrate = (event: GameEvent, at: number): void => {
     );
     return;
   }
-  if (event.type === 'rubble') {
-    if (event.state === 'loose') {
-      rubble.set(event.idx, true);
-      burst(event.idx, [150, 140, 125], 10, 0.8);
-      toast(
-        'You loosened the rubble. Another explorer can clear it now.',
-        3600
-      );
-    } else if (event.state === 'wait') {
-      toast(
-        'You loosened this rubble already. It needs a second explorer.',
-        3200
-      );
-    } else {
-      rubble.delete(event.idx);
-      burst(event.idx, [150, 140, 125], 24, 1.2);
-      float(event.idx, 'Cleared together +5');
-      toast(
-        event.with
-          ? `You and u/${event.with} cleared the rubble. +5 each.`
-          : 'Rubble cleared. +5.',
-        3600
-      );
-    }
+  if (event.type === 'lamp') {
+    lamps.delete(event.idx);
+    burst(event.idx, GOLD, 22, 1.1);
+    sfx.flask();
+    float(event.idx, `+${event.light} light`);
+    toast(
+      `u/${event.by} left you ${event.light} light. Carry it deeper.`,
+      3600
+    );
     return;
   }
   sfx.deed();
@@ -570,7 +565,7 @@ const walkTo = async (target: number): Promise<void> => {
   }
   const full = findPath(pos, target);
   if (!full || full.length === 0) return;
-  const { path } = previewWalk(full, light, trod, flasks, water);
+  const { path } = previewWalk(full, light, trod, flasks, water, othersLamps());
   if (path.length === 0) {
     toast('Your lantern is out. Old trails are still free to walk.');
     return;
@@ -580,12 +575,8 @@ const walkTo = async (target: number): Promise<void> => {
   hover = null;
   setDeedsExpanded(false);
   refreshHud();
-  const moves = walkedTiles(path, rubble);
-  // Pushing rubble from next door moves nowhere, so there is nothing to animate.
-  walk =
-    moves.length > 0
-      ? { path: moves, from: pos, startedAt: performance.now() }
-      : null;
+  const moves = path;
+  walk = { path: moves, from: pos, startedAt: performance.now() };
   sfx.walk(
     moves.map((step) => !trod.has(step)),
     STEP_MS
@@ -615,6 +606,7 @@ const walkTo = async (target: number): Promise<void> => {
     for (const f of out.flasks) flasks.add(f);
     for (const r of out.relics) relics.set(r.idx, r);
     for (const s of out.signs) signs.set(s.idx, s);
+    for (const l of out.lamps) lamps.set(l.idx, l);
     deeds = out.deeds;
     trailBy = out.trailBy;
     if (out.trodNew.length > 0)
@@ -724,6 +716,47 @@ kindleBtn.addEventListener('click', async () => {
   }
 });
 
+// ---- Lamps ------------------------------------------------------------------
+
+const LAMP_MAX = 15;
+let lampArmedUntil = 0;
+
+/** Two taps: the first says what will happen, the second leaves the lamp. */
+lampBtn.addEventListener('click', async () => {
+  if (busy || !canLamp || light < 1) return;
+  const amount = Math.min(light, LAMP_MAX);
+  if (performance.now() > lampArmedUntil) {
+    lampArmedUntil = performance.now() + 4000;
+    toast(
+      `Tap again to leave ${amount} light here for the next explorer.`,
+      4000
+    );
+    return;
+  }
+  lampArmedUntil = 0;
+  busy = true;
+  refreshHud();
+  try {
+    const out = await call<LampResponse>('/api/lamp', {});
+    lamps.set(out.lamp.idx, out.lamp);
+    light = out.light;
+    canLamp = false;
+    burst(out.lamp.idx, GOLD, 20, 1);
+    sfx.kindle();
+    toast(
+      `Your lamp holds ${out.lamp.light} light. The next explorer here can carry it deeper.`,
+      3800
+    );
+  } catch (error) {
+    toast(
+      error instanceof Error ? error.message : 'The lamp would not stay lit.'
+    );
+  } finally {
+    busy = false;
+    refreshHud(true);
+  }
+});
+
 // ---- Result card ------------------------------------------------------------
 
 const setText = (id: string, text: string): void => {
@@ -824,10 +857,26 @@ const showResult = async (): Promise<void> => {
       r.tilesToday === 1 ? 'tile you lit today' : 'tiles you lit today'
     );
     const trailNote = el('trail-note');
-    trailNote.hidden = r.trailWalkers === 0;
-    trailNote.textContent = `${r.trailWalkers} ${
-      r.trailWalkers === 1 ? 'explorer' : 'explorers'
-    } walked your trails today. +2 each.`;
+    const notes: string[] = [];
+    if (r.trailWalkers > 0)
+      notes.push(
+        `${r.trailWalkers} ${
+          r.trailWalkers === 1 ? 'explorer' : 'explorers'
+        } walked your trails today. +2 each.`
+      );
+    if (r.lampCarriers.length > 0)
+      notes.push(
+        `Your lamp carried u/${r.lampCarriers.join(', u/')} deeper. +5 each.`
+      );
+    else if (r.canLamp)
+      notes.push(
+        `Leave your ${Math.min(
+          r.light,
+          LAMP_MAX
+        )} light as a lamp: the lantern button by the map.`
+      );
+    trailNote.hidden = notes.length === 0;
+    trailNote.textContent = notes.join(' ');
     setText('st-streak', String(r.streak));
     setText('st-rank', r.rank > 0 ? `#${r.rank}` : '–');
     setText(
@@ -1062,7 +1111,10 @@ canvas.addEventListener('pointermove', (event) => {
   if (target === null || target === pos || kind.get(target) !== FLOOR) return;
   const full = findPath(pos, target);
   if (!full) return;
-  hover = { target, ...previewWalk(full, light, trod, flasks, water) };
+  hover = {
+    target,
+    ...previewWalk(full, light, trod, flasks, water, othersLamps()),
+  };
 });
 canvas.addEventListener('pointerleave', () => {
   hover = null;
@@ -2297,41 +2349,42 @@ const draw = (frameTime: number): void => {
     ctx.fillRect(cx - s * 0.6, cy - s * 2 + hoverY, s * 0.3, s * 1.2);
   };
 
-  /** A heap of stones. A loosened heap is lower, with a crack of light. */
-  const rubblePile = (
-    x: number,
-    y: number,
-    i: number,
-    loose: boolean
-  ): void => {
+  /** A lamp left on the floor: a small lantern with its giver and light. */
+  const lampAt = (l: LampView): void => {
+    const x = idxX(l.idx);
+    const y = idxY(l.idx);
     const cx = isoX(x, y);
     const cy = isoY(x, y);
-    const near = lightAt(i, x, y);
-    const shade = Math.min(1, 0.35 + 0.65 * near);
-    const height = loose ? 0.6 : 1;
-    for (let n = 0; n < 7; n++) {
-      const gx = grain(i * 13 + n) - 0.5;
-      const gy = grain(i * 29 + n) - 0.5;
-      const r = tw * (0.08 + grain(i * 7 + n) * 0.06);
-      const px = cx + gx * tw * 0.5;
-      const py = cy + gy * th * 0.4 - (n % 3) * th * 0.18 * height;
-      ctx.fillStyle = mix(
-        BLACK,
-        [120, 112, 100],
-        shade * (0.7 + 0.3 * grain(n + i))
-      );
-      ellipse(px, py, r, r * 0.7);
-      ctx.fill();
-    }
-    if (loose) {
-      ctx.strokeStyle = `rgba(255,214,150,${0.5 * shade})`;
-      ctx.lineWidth = 1.5;
-      ctx.beginPath();
-      ctx.moveTo(cx - tw * 0.12, cy - th * 0.2);
-      ctx.lineTo(cx, cy - th * 0.05);
-      ctx.lineTo(cx + tw * 0.1, cy - th * 0.25);
-      ctx.stroke();
-    }
+    const s = tw * 0.09;
+    const flicker = 0.75 + 0.25 * Math.sin(ambientTime / 140 + x * 3);
+    ctx.fillStyle = 'rgba(0,0,0,0.4)';
+    ellipse(cx, cy + th * 0.05, s * 1.6, s * 0.7);
+    ctx.fill();
+    ctx.globalCompositeOperation = 'lighter';
+    const glow = ctx.createRadialGradient(
+      cx,
+      cy - s * 2,
+      0,
+      cx,
+      cy - s * 2,
+      s * 6
+    );
+    glow.addColorStop(0, `rgba(255,190,90,${0.45 * flicker})`);
+    glow.addColorStop(1, 'rgba(255,190,90,0)');
+    ctx.fillStyle = glow;
+    ctx.fillRect(cx - s * 6, cy - s * 8, s * 12, s * 12);
+    ctx.globalCompositeOperation = 'source-over';
+    ctx.fillStyle = '#1b1410';
+    ctx.beginPath();
+    ctx.roundRect(cx - s, cy - s * 2.6, s * 2, s * 2.4, s * 0.4);
+    ctx.fill();
+    ctx.strokeStyle = '#8a6a3a';
+    ctx.lineWidth = Math.max(1.5, s * 0.25);
+    ctx.stroke();
+    ctx.fillStyle = `rgba(255,214,140,${flicker})`;
+    ellipse(cx, cy - s * 1.4, s * 0.55, s * 0.75);
+    ctx.fill();
+    label(`u/${l.by} · ${l.light}`, cx, cy - s * 4, 0.85);
   };
 
   const relic = (r: RelicView): void => {
@@ -2723,7 +2776,8 @@ const draw = (frameTime: number): void => {
         if (flasks.has(i)) flask(x, y);
         const r = relics.get(i);
         if (r) relic(r);
-        if (rubble.has(i)) rubblePile(x, y, i, rubble.get(i) === true);
+        const l = lamps.get(i);
+        if (l && l.idx !== pos) lampAt(l);
         const o = othersAt.get(i);
         if (o) wanderer(o);
       }
@@ -2993,7 +3047,7 @@ const loadSession = sessionLoader(
     flasks.clear();
     relics.clear();
     water.clear();
-    rubble.clear();
+    lamps.clear();
     signs.clear();
     burnedToday = !s.walkLessons.dark;
     tipOverride = null;
@@ -3007,6 +3061,8 @@ const loadSession = sessionLoader(
     for (const f of s.flasks) flasks.add(f);
     for (const r of s.relics) relics.set(r.idx, r);
     for (const sign of s.signs) signs.set(sign.idx, sign);
+    for (const l of s.lamps) lamps.set(l.idx, l);
+    canLamp = s.canLamp;
     others = s.others;
     deeds = s.deeds;
     canSign = s.canSign;

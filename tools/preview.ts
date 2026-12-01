@@ -27,6 +27,7 @@ import {
   getSession,
   getSummary,
   kindleSign,
+  leaveLamp,
   placeSign,
   refillLight,
   rememberAvatar,
@@ -150,8 +151,6 @@ const server = createServer(async (req, res) => {
           const n = toIdx(x, y);
           if (cave.floor[n] !== 1 || prev.has(n) || regionOf(n) > date.dayIdx)
             continue;
-          // Rubble stops a walk, so go around it.
-          if (cave.rubble.has(n)) continue;
           prev.set(n, cur);
           queue.push(n);
         }
@@ -209,6 +208,7 @@ const server = createServer(async (req, res) => {
         '/api/end',
         '/api/sign',
         '/api/kindle',
+        '/api/lamp',
         '/api/share',
         '/api/refill',
       ].includes(url.pathname)
@@ -264,6 +264,8 @@ const server = createServer(async (req, res) => {
           200,
           await kindleSign(store, who, body.idx ?? -1, Date.now())
         );
+      if (url.pathname === '/api/lamp')
+        return send(200, await leaveLamp(store, who, Date.now()));
       if (url.pathname === '/api/share') {
         const text = await claimShare(store, who, Date.now());
         console.log(`[preview] comment by u/${who.name}: ${text}`);

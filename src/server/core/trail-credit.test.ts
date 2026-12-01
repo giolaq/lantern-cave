@@ -24,7 +24,7 @@ const cy = { id: 't2_cy', name: 'cy' };
 
 /** Shortest walk between two tiles of one region. */
 const route = (
-  { floor, rubble }: { floor: Uint8Array; rubble: ReadonlySet<number> },
+  { floor }: { floor: Uint8Array },
   from: number,
   to: number,
   region: number
@@ -36,7 +36,6 @@ const route = (
     for (const n of [cur - CAVE_W, cur + CAVE_W, cur - 1, cur + 1]) {
       if (floor[n] !== 1 || regionOf(n) !== region || prev.has(n)) continue;
       if (!isAdjacent(cur, n)) continue;
-      if (rubble.has(n) && n !== to) continue;
       prev.set(n, cur);
       queue.push(n);
     }

@@ -13,7 +13,6 @@ import {
 } from '../../shared/cave.ts';
 import {
   ECHO_SCORE,
-  RUBBLE_SCORE,
   caveOf,
   getSession,
   keys,
@@ -66,7 +65,7 @@ const walkLit = async (
   return { events, last };
 };
 
-test('features never cut the way to a relic, echo, flask or exit', () => {
+test('water never covers a relic, echo or flask, and every target stays reachable', () => {
   for (let n = 0; n < 60; n++) {
     const cave = generateCave(`features-${n}`);
     for (let r = 0; r < REGION_COUNT; r++) {
@@ -78,8 +77,8 @@ test('features never cut the way to a relic, echo, flask or exit', () => {
         ...(cave.flasks[r] as number[]),
       ];
       for (const t of targets) {
-        assert.ok(!cave.rubble.has(t) && !cave.water.has(t));
-        assert.ok(route(cave.floor, entry, t, cave.rubble).length > 0);
+        assert.ok(!cave.water.has(t));
+        assert.ok(route(cave.floor, entry, t).length > 0);
       }
       assert.notEqual(cave.echoes[r], cave.relics[r]);
       if (r < REGION_COUNT - 1) {
@@ -87,7 +86,7 @@ test('features never cut the way to a relic, echo, flask or exit', () => {
           .map((x) => bottom * CAVE_W + x)
           .find((i) => cave.floor[i] === 1) as number;
         assert.equal(idxY(exit), bottom);
-        assert.ok(route(cave.floor, entry, exit, cave.rubble).length > 0);
+        assert.ok(route(cave.floor, entry, exit).length > 0);
       }
     }
   }
@@ -97,9 +96,8 @@ test('features are laid over the cave without moving it', () => {
   const a = generateCave('same-seed');
   const b = generateCave('same-seed');
   assert.deepEqual([...a.water], [...b.water]);
-  assert.deepEqual([...a.rubble], [...b.rubble]);
   assert.deepEqual(a.echoes, b.echoes);
-  for (const i of [...a.water, ...a.rubble]) assert.equal(a.floor[i], 1);
+  for (const i of a.water) assert.equal(a.floor[i], 1);
 });
 
 test('a dark water tile costs two light, and lit water is free', async () => {
@@ -107,7 +105,7 @@ test('a dark water tile costs two light, and lit water is free', async () => {
   const { week } = caveDate(MONDAY);
   const cave = await caveOf(store, week);
   // A water tile on the edge of its pool, reachable without crossing other water.
-  const blocked = new Set([...cave.rubble, ...cave.water]);
+  const blocked = cave.water;
   const way = (i: number) =>
     route(cave.floor, cave.entries[0] as number, i, blocked);
   const pool = [...cave.water].find(
@@ -135,53 +133,6 @@ test('a dark water tile costs two light, and lit water is free', async () => {
   assert.deepEqual(back.trodNew, []);
 });
 
-test('rubble needs two different explorers, and both score', async () => {
-  const store = createMemoryStore();
-  const { week } = caveDate(MONDAY);
-  const cave = await caveOf(store, week);
-  const pile = [...cave.rubble].find((i) => regionOf(i) === 0);
-  if (pile === undefined) return;
-  const path = route(cave.floor, cave.entries[0] as number, pile, cave.rubble);
-  const approach = path.slice(0, -1);
-  await walkLit(store, ada, approach);
-  await walkLit(store, bo, approach);
-  const adaScore = (await store.zScore(keys.leaders(week), ada.id)) ?? 0;
-  const boScore = (await store.zScore(keys.leaders(week), bo.id)) ?? 0;
-
-  const loosen = await takeSteps(store, ada, [pile], MONDAY);
-  assert.equal(loosen.stopped, true);
-  assert.notEqual(loosen.pos, pile);
-  assert.deepEqual(
-    loosen.events.find((e) => e.type === 'rubble'),
-    { type: 'rubble', idx: pile, state: 'loose', with: null }
-  );
-  assert.ok(loosen.tiles.loose.includes(pile));
-
-  const again = await takeSteps(store, ada, [pile], MONDAY);
-  assert.deepEqual(
-    again.events.find((e) => e.type === 'rubble'),
-    { type: 'rubble', idx: pile, state: 'wait', with: null }
-  );
-
-  const clear = await takeSteps(store, bo, [pile], MONDAY);
-  assert.deepEqual(
-    clear.events.find((e) => e.type === 'rubble'),
-    { type: 'rubble', idx: pile, state: 'clear', with: 'ada' }
-  );
-  assert.ok(!clear.tiles.rubble.includes(pile));
-  assert.equal(
-    (await store.zScore(keys.leaders(week), ada.id)) ?? 0,
-    adaScore + RUBBLE_SCORE
-  );
-  assert.equal(
-    (await store.zScore(keys.leaders(week), bo.id)) ?? 0,
-    boScore + RUBBLE_SCORE
-  );
-
-  const through = await takeSteps(store, bo, [pile], MONDAY);
-  assert.equal(through.pos, pile);
-});
-
 test('the echo wakes once the relic is found, then pays once', async () => {
   const store = createMemoryStore();
   const { week } = caveDate(MONDAY);
@@ -191,14 +142,14 @@ test('the echo wakes once the relic is found, then pays once', async () => {
   const echo = cave.echoes[0] as number;
 
   // Before anyone finds the relic, the echo is asleep.
-  const toEcho = route(cave.floor, entry, echo, cave.rubble);
+  const toEcho = route(cave.floor, entry, echo);
   const early = await walkLit(store, bo, toEcho);
   assert.equal(early.events.filter((e) => e.type === 'echo').length, 0);
   assert.ok(!early.last?.relics.some((r) => r.echo));
 
-  const toRelic = route(cave.floor, entry, relic, cave.rubble);
+  const toRelic = route(cave.floor, entry, relic);
   await walkLit(store, ada, toRelic);
-  const fromRelic = route(cave.floor, relic, echo, cave.rubble);
+  const fromRelic = route(cave.floor, relic, echo);
   const found = await walkLit(store, ada, fromRelic);
   assert.deepEqual(
     found.events.filter((e) => e.type === 'echo'),
