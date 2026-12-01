@@ -37,7 +37,7 @@ import { nextOpening, resultOpeningFor } from './result-countdown.ts';
 import { sessionLoader } from './session-loader.ts';
 import { createWalkHints } from './walk-hints.ts';
 import { isMuted, setMuted, setSoundTheme, sfx, unlockSound } from './sound.ts';
-import { previewWalk } from '../shared/walk.ts';
+import { previewWalk, walkedTiles } from '../shared/walk.ts';
 import { adviceText, lowLightAdvice } from '../shared/advice.ts';
 import { reportCheckpoint } from './journey.ts';
 
@@ -580,11 +580,12 @@ const walkTo = async (target: number): Promise<void> => {
   hover = null;
   setDeedsExpanded(false);
   refreshHud();
-  // Rubble at the end is pushed, not walked onto.
-  const moves = rubble.has(path[path.length - 1] as number)
-    ? path.slice(0, -1)
-    : path;
-  walk = { path: moves, from: pos, startedAt: performance.now() };
+  const moves = walkedTiles(path, rubble);
+  // Pushing rubble from next door moves nowhere, so there is nothing to animate.
+  walk =
+    moves.length > 0
+      ? { path: moves, from: pos, startedAt: performance.now() }
+      : null;
   sfx.walk(
     moves.map((step) => !trod.has(step)),
     STEP_MS
@@ -1484,7 +1485,7 @@ const draw = (frameTime: number): void => {
   // Lantern position along the current walk.
   let bob = 0;
   let stride = 0;
-  if (walk && !reduced) {
+  if (walk && walk.path.length > 0 && !reduced) {
     const t = (frameTime - walk.startedAt) / STEP_MS;
     const n = Math.min(walk.path.length - 1, Math.floor(t));
     const frac = Math.min(1, t - n);
