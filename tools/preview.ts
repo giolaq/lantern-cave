@@ -35,6 +35,7 @@ import {
 } from '../src/server/core/game.ts';
 import { createMemoryStore } from '../src/server/core/store.ts';
 import { carveInscription } from '../src/server/core/inscription.ts';
+import { wipeWeek } from '../src/server/core/wipe.ts';
 
 const store = createMemoryStore();
 const root = join(import.meta.dirname, '..', 'dist', 'client');
@@ -178,6 +179,8 @@ const server = createServer(async (req, res) => {
       );
       return send(200, { pos: out.pos, light: out.light });
     }
+    if (url.pathname === '/preview/wipe')
+      return send(200, await wipeWeek(store, Date.now()));
     if (url.pathname === '/api/summary') {
       const summary = await getSummary(store, player, Date.now());
       if (referer.searchParams.get('post') === 'previous')

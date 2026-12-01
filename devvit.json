@@ -45,6 +45,13 @@
         "location": "subreddit",
         "forUserType": "moderator",
         "endpoint": "/internal/menu/recap-create"
+      },
+      {
+        "label": "Lantern: wipe this week (testing)",
+        "description": "Deletes this week's map, trails, scores and progress and starts a new cave. Choose twice to confirm.",
+        "location": "subreddit",
+        "forUserType": "moderator",
+        "endpoint": "/internal/menu/wipe-week"
       }
     ]
   },

@@ -12,6 +12,8 @@ export type Store = {
   hSetNX(key: string, field: string, value: string): Promise<number>;
   hIncrBy(key: string, field: string, value: number): Promise<number>;
   hLen(key: string): Promise<number>;
+  hDel(key: string, fields: string[]): Promise<number>;
+  del(...keys: string[]): Promise<void>;
   zAdd(key: string, ...members: ZMember[]): Promise<number>;
   zIncrBy(key: string, member: string, value: number): Promise<number>;
   zScore(key: string, member: string): Promise<number | undefined>;
@@ -67,6 +69,17 @@ export const createMemoryStore = (): Store => {
       return next;
     },
     hLen: async (key) => hash(key).size,
+    hDel: async (key, fields) => {
+      let removed = 0;
+      for (const f of fields) if (hash(key).delete(f)) removed++;
+      return removed;
+    },
+    del: async (...keys) => {
+      for (const key of keys) {
+        hashes.delete(key);
+        zsets.delete(key);
+      }
+    },
     zAdd: async (key, ...members) => {
       let added = 0;
       for (const { member, score } of members) {
