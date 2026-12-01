@@ -138,6 +138,11 @@ export const keys = {
   avatars: () => `avatars`,
 };
 
+/** Drops a cached cave so the next call builds it from the stored seed. */
+export const forgetCave = (week: number): void => {
+  caves.delete(week);
+};
+
 /** True when this explorer's Snoovatar has already been looked up. */
 export const avatarKnown = async (
   store: Store,
@@ -589,15 +594,17 @@ const markPlayed = async (
 ): Promise<void> => {
   const raw = await store.hGetAll(keys.streak(player.id));
   const last = Number(raw.last ?? -10);
-  if (last === date.dayNum) return;
   const count = last === date.dayNum - 1 ? Number(raw.count ?? 0) + 1 : 1;
   const best = Math.max(count, Number(raw.best ?? 0));
+  // Always record today's explorer, so a wiped week still knows who is playing.
   await Promise.all([
-    store.hSet(keys.streak(player.id), {
-      last: String(date.dayNum),
-      count: String(count),
-      best: String(best),
-    }),
+    last === date.dayNum
+      ? Promise.resolve()
+      : store.hSet(keys.streak(player.id), {
+          last: String(date.dayNum),
+          count: String(count),
+          best: String(best),
+        }),
     store.zAdd(keys.explorers(date.dayNum), {
       member: player.id,
       score: nowMs,

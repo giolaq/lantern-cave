@@ -9,6 +9,7 @@ import {
 } from '../core/post.ts';
 import { dailyPostId, postPermalink } from '../core/post-link.ts';
 import { carveInscription, pickInscription } from '../core/inscription.ts';
+import { confirmWipe, wipeWeek } from '../core/wipe.ts';
 
 const DAY_MS = 86_400_000;
 
@@ -65,6 +66,29 @@ internal.post('/menu/recap-create', async (c) => {
       { showToast: 'Could not create the map post' },
       400
     );
+  }
+});
+
+internal.post('/menu/wipe-week', async (c) => {
+  try {
+    const now = Date.now();
+    if (!context.userId)
+      return c.json<UiResponse>({ showToast: 'Log in to wipe the week.' });
+    if (!(await confirmWipe(redis, context.userId, now)))
+      return c.json<UiResponse>({
+        showToast:
+          'This permanently wipes this week: map, trails, relics, lamps, signs and scores. Choose it again within 60 seconds to confirm.',
+      });
+    const out = await wipeWeek(redis, now);
+    console.log(
+      `week ${out.week} wiped by ${context.userId}: ${out.explorers} explorers reset`
+    );
+    return c.json<UiResponse>({
+      showToast: `Week wiped. ${out.explorers} explorers reset; a new cave is ready.`,
+    });
+  } catch (error) {
+    console.error('wipe failed', error);
+    return c.json<UiResponse>({ showToast: 'Could not wipe the week' }, 400);
   }
 });
 
