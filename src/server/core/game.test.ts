@@ -53,9 +53,9 @@ const MONDAY = Date.UTC(2026, 10, 9, 12);
 const ada = { id: 't2_ada', name: 'ada' };
 const bo = { id: 't2_bo', name: 'bo' };
 
-/** Shortest walk between two floor tiles, staying inside the open regions and around rubble. */
+/** Shortest walk between two floor tiles, staying inside the open regions. */
 const route = (
-  { floor, rubble }: { floor: Uint8Array; rubble: ReadonlySet<number> },
+  { floor }: { floor: Uint8Array },
   from: number,
   to: number,
   maxRegion: number
@@ -76,7 +76,6 @@ const route = (
       if (x < 0 || y < 0 || x >= CAVE_W) continue;
       const n = toIdx(x, y);
       if (floor[n] !== 1 || prev.has(n) || regionOf(n) > maxRegion) continue;
-      if (rubble.has(n) && n !== to) continue;
       prev.set(n, cur);
       queue.push(n);
     }
@@ -291,7 +290,7 @@ test('the walk stops when the lantern is empty', async () => {
   let pos = cave.entries[0] as number;
   let light = QUIET_LIGHT;
   const targets = [...cave.floor.keys()].filter(
-    (i) => cave.floor[i] === 1 && regionOf(i) === 0 && !cave.rubble.has(i)
+    (i) => cave.floor[i] === 1 && regionOf(i) === 0
   );
   for (const t of targets) {
     if (t === pos) continue;

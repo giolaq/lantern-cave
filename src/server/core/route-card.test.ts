@@ -26,7 +26,7 @@ test('the share card shows the walk without saying where it went', async () => {
   const store = createMemoryStore();
   const date = caveDate(MONDAY);
   const cave = await caveOf(store, date.week);
-  // The first three steps of the shortest way to the relic, around rubble.
+  // The first three steps of the shortest way to the relic.
   const entry = cave.entries[0] as number;
   const relic = cave.relics[0] as number;
   const prev = new Map<number, number>([[entry, entry]]);
@@ -35,7 +35,7 @@ test('the share card shows the walk without saying where it went', async () => {
     const at = queue[q] as number;
     for (const n of [at + 24, at - 1, at + 1, at - 24]) {
       if (cave.floor[n] !== 1 || regionOf(n) !== 0 || prev.has(n)) continue;
-      if (!isAdjacent(at, n) || cave.rubble.has(n)) continue;
+      if (!isAdjacent(at, n)) continue;
       prev.set(n, at);
       queue.push(n);
     }

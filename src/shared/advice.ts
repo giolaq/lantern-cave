@@ -1,11 +1,11 @@
 import { CAVE_H, CAVE_W, idxX, idxY, toIdx } from './cave.ts';
 
-export type Goal = 'relic' | 'flask' | 'depth';
+export type Goal = 'relic' | 'lamp' | 'flask' | 'depth';
 
 export type Advice = { goal: Goal; cost: number };
 
 /** Most rewarding first: the relic deed, then light back, then the depth deed. */
-const ORDER: readonly Goal[] = ['relic', 'flask', 'depth'];
+const ORDER: readonly Goal[] = ['relic', 'lamp', 'flask', 'depth'];
 
 /**
  * When light runs low, finds the most rewarding goal the explorer can still
@@ -17,6 +17,8 @@ export const lowLightAdvice = (o: {
   isFloor: (idx: number) => boolean;
   trod: ReadonlySet<number>;
   flasks: ReadonlySet<number>;
+  /** Lamps other explorers left, which hold light to pick up. */
+  lamps?: ReadonlySet<number>;
   /** Today's relic, when the explorer can see it and has not reached it. */
   relic: number | null;
   /** Row of the depth deed, when that deed is still open today. */
@@ -24,6 +26,7 @@ export const lowLightAdvice = (o: {
 }): Advice | null => {
   const goalAt = (idx: number): Goal | null => {
     if (idx === o.relic) return 'relic';
+    if (o.lamps?.has(idx)) return 'lamp';
     if (o.flasks.has(idx)) return 'flask';
     if (o.depthRow !== null && idxY(idx) === o.depthRow) return 'depth';
     return null;
@@ -66,6 +69,7 @@ export const lowLightAdvice = (o: {
 
 const GOAL_TEXT: Record<Goal, string> = {
   relic: 'today’s relic',
+  lamp: 'a lamp someone left',
   flask: 'an oil flask',
   depth: 'the deepest row',
 };

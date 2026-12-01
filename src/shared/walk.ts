@@ -1,18 +1,6 @@
 import { WATER_COST } from './cave.ts';
 
 export const FLASK_LIGHT = 5;
-
-/**
- * The tiles the explorer actually moves through. Rubble at the end of a walk is
- * pushed, not walked onto, so pushing it from next door moves nowhere.
- */
-export const walkedTiles = (
-  path: readonly number[],
-  rubble: { has: (idx: number) => boolean }
-): number[] =>
-  path.length > 0 && rubble.has(path[path.length - 1] as number)
-    ? path.slice(0, -1)
-    : [...path];
 export const MAX_PATH = 400;
 
 /** Predicts the affordable prefix of a route using the explorer's visible map. */
@@ -21,7 +9,9 @@ export const previewWalk = (
   light: number,
   trod: ReadonlySet<number>,
   flasks: ReadonlySet<number>,
-  water: ReadonlySet<number> = new Set()
+  water: ReadonlySet<number> = new Set(),
+  /** Light waiting in other explorers' lamps, by tile. */
+  lamps: ReadonlyMap<number, number> = new Map()
 ): { path: number[]; cost: number; gained: number } => {
   let cost = 0;
   let gained = 0;
@@ -36,6 +26,7 @@ export const previewWalk = (
         cost += step;
       }
       if (flasks.has(tile)) gained += FLASK_LIGHT;
+      gained += lamps.get(tile) ?? 0;
       visited.add(tile);
     }
     reached.push(tile);

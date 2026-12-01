@@ -3,6 +3,8 @@ import type {
   GameEvent,
   Hint,
   KindleResponse,
+  LampResponse,
+  LampView,
   RefillResponse,
   LeaderRow,
   OtherView,
@@ -62,8 +64,10 @@ export const KINDLE_SCORE = 2;
 export const KINDLE_LIGHT = 1;
 /** Score for reaching today's echo relic, which wakes once the main relic is found. */
 export const ECHO_SCORE = 5;
-/** Score each of the two explorers earns for clearing rubble together. */
-export const RUBBLE_SCORE = 5;
+/** The most light one lamp can hold. */
+export const LAMP_MAX = 15;
+/** Score for the explorer whose lamp someone picks up. */
+export const LAMP_SCORE = 5;
 /** Extra score for the first explorer to reach today's relic in each six-hour watch. */
 export const FIRST_BONUS = 10;
 /** Score for each explorer who walks a trail you lit, once per walker per day. */
@@ -111,8 +115,10 @@ export const keys = {
   relics: (week: number) => `w:${week}:relics`,
   /** Region -> first explorer to reach that region's echo relic. */
   echoes: (week: number) => `w:${week}:echoes`,
-  /** Rubble tile -> `id|name` of the explorer who loosened it, or 'clear'. */
-  rubble: (week: number) => `w:${week}:rubble`,
+  /** Tile -> `light|id|name` of a lamp left there. One lamp per tile per week. */
+  lamps: (week: number) => `w:${week}:lamps`,
+  /** Tile -> name of the explorer who picked up the lamp there. */
+  lampsTaken: (week: number) => `w:${week}:lamps-taken`,
   /** Field `${region}:${watch}` -> first explorer to reach that relic in that watch. */
   watches: (week: number) => `w:${week}:watches`,
   leaders: (week: number) => `w:${week}:leaders`,
@@ -169,8 +175,10 @@ type DayState = {
   deeds: DeedId[];
   /** True once today's sign is placed. */
   sign: boolean;
+  /** True once today's lamp is left. */
+  lamp: boolean;
   shared: boolean;
-  /** Today's walk, one letter per step: d dark, f free, o flask, r relic, e echo. */
+  /** Today's walk, one letter per step: d dark, f free, o flask, r relic, e echo, l lamp. */
   log: string;
 };
 
@@ -179,6 +187,7 @@ const ROUTE_CELLS = 12;
 const ROUTE_EMOJI: Record<string, string> = {
   r: '💎',
   e: '✨',
+  l: '🕯️',
   o: '🛢️',
   d: '🟨',
   f: '⬛',
@@ -202,6 +211,8 @@ export const routeCard = (log: string): string => {
       ? 'r'
       : chunk.includes('e')
       ? 'e'
+      : chunk.includes('l')
+      ? 'l'
       : chunk.includes('o')
       ? 'o'
       : dark * 2 >= chunk.length
@@ -277,6 +288,7 @@ const loadDay = async (
       started: false,
       deeds: [],
       sign: false,
+      lamp: false,
       shared: false,
       log: '',
     };
@@ -293,6 +305,7 @@ const loadDay = async (
     started: true,
     deeds: (raw.deeds ?? '').split(',').filter(Boolean) as DeedId[],
     sign: raw.sign === '1',
+    lamp: raw.lamp === '1',
     shared: raw.shared === '1',
     log: raw.log ?? '',
   };
@@ -315,6 +328,7 @@ const saveDay = async (
     done: s.done ? '1' : '0',
     deeds: s.deeds.join(','),
     sign: s.sign ? '1' : '0',
+    lamp: s.lamp ? '1' : '0',
     shared: s.shared ? '1' : '0',
     log: s.log.slice(0, MAX_LOG),
   });
@@ -436,55 +450,45 @@ const isOpen = (idx: number, date: CaveDate): boolean =>
 const classify = (
   cave: Cave,
   date: CaveDate,
-  indices: Iterable<number>,
-  rubbleState: RubbleState
+  indices: Iterable<number>
 ): Tiles => {
-  const tiles: Tiles = {
-    floor: [],
-    wall: [],
-    water: [],
-    rubble: [],
-    loose: [],
-  };
+  const tiles: Tiles = { floor: [], wall: [], water: [] };
   for (const i of indices) {
     if (!isOpen(i, date)) continue;
     (cave.floor[i] === 1 ? tiles.floor : tiles.wall).push(i);
     if (cave.floor[i] !== 1) continue;
     if (cave.water.has(i)) tiles.water.push(i);
-    const state = rubbleOf(cave, rubbleState, i);
-    if (state === 'firm') tiles.rubble.push(i);
-    else if (state === 'loose') {
-      tiles.rubble.push(i);
-      tiles.loose.push(i);
-    }
   }
   return tiles;
 };
 
-type RubbleState = {
-  raw: Record<string, string>;
-  trod: (i: number) => boolean;
+type Lamp = { light: number; id: string; by: string };
+
+const parseLamp = (raw: string): Lamp => {
+  const [light, id, ...name] = raw.split('|');
+  return { light: Number(light), id: id ?? '', by: name.join('|') };
 };
 
-const rubbleStateOf = async (
+/** Lamps still waiting on tiles the explorer can see. */
+const visibleLamps = async (
   store: Store,
-  week: number,
-  trod: (i: number) => boolean
-): Promise<RubbleState> => ({
-  raw: await store.hGetAll(keys.rubble(week)),
-  trod,
-});
-
-/** Rubble someone already walked through before it appeared counts as cleared. */
-const rubbleOf = (
-  cave: Cave,
-  state: RubbleState,
-  i: number
-): 'none' | 'firm' | 'loose' => {
-  if (!cave.rubble.has(i) || state.trod(i)) return 'none';
-  const raw = state.raw[String(i)];
-  if (raw === 'clear') return 'none';
-  return raw ? 'loose' : 'firm';
+  date: CaveDate,
+  seen: Set<number>,
+  id: string | null
+): Promise<LampView[]> => {
+  const [all, taken] = await Promise.all([
+    store.hGetAll(keys.lamps(date.week)),
+    store.hGetAll(keys.lampsTaken(date.week)),
+  ]);
+  const out: LampView[] = [];
+  for (const [tile, raw] of Object.entries(all)) {
+    const idx = Number(tile);
+    if (!seen.has(idx) || !isOpen(idx, date) || taken[tile] !== undefined)
+      continue;
+    const lamp = parseLamp(raw);
+    out.push({ idx, light: lamp.light, by: lamp.by, mine: lamp.id === id });
+  }
+  return out;
 };
 
 const revealAround = (indices: Iterable<number>): Set<number> => {
@@ -650,11 +654,11 @@ export const getSession = async (
   const needsDark = player.id !== null && Number(life[0] ?? 0) === 0;
   const trod = Object.keys(trodRaw).map(Number);
   const seen = revealAround([...trod, s.pos]);
-  const [items, signs, others, rubbleState] = await Promise.all([
+  const [items, signs, others, lamps] = await Promise.all([
     visibleItems(store, cave, date, seen, s),
     visibleSigns(store, date, seen, player.id),
     othersFor(store, date, seen, player.id),
-    rubbleStateOf(store, date.week, (i) => trodRaw[String(i)] !== undefined),
+    visibleLamps(store, date, seen, player.id),
   ]);
 
   return {
@@ -674,7 +678,7 @@ export const getSession = async (
       trail: life[1] === 'unseen' || (needsDark && life[1] !== 'walked'),
     },
     done: s.done,
-    tiles: classify(cave, date, seen, rubbleState),
+    tiles: classify(cave, date, seen),
     trod,
     fresh: Object.keys(freshRaw).map(Number),
     flasks: items.flasks,
@@ -683,6 +687,8 @@ export const getSession = async (
     community,
     streak: streak.streak,
     signs,
+    lamps,
+    canLamp: !s.lamp,
     others,
     deeds: deedViews(date, s),
     canSign: !s.sign,
@@ -708,21 +714,15 @@ export const takeSteps = async (
   let scoreGain = 0;
   let trailBy: string | null = null;
   const owners = new Set<string>();
-  let bumped = false;
 
   const steps = path.slice(0, MAX_PATH);
-  const [already, found] = await Promise.all([
+  const [already, found, lampsRaw] = await Promise.all([
     steps.length > 0
       ? store.hMGet(keys.trod(date.week), steps.map(String))
       : Promise.resolve([]),
     store.hGetAll(keys.relics(date.week)),
+    store.hGetAll(keys.lamps(date.week)),
   ]);
-  const pathTrod = new Map(steps.map((t, k) => [t, already[k] ?? null]));
-  const rubbleState = await rubbleStateOf(
-    store,
-    date.week,
-    (i) => (pathTrod.get(i) ?? null) !== null || trodNew.includes(i)
-  );
 
   for (let n = 0; n < steps.length; n++) {
     const next = steps[n] as number;
@@ -735,52 +735,6 @@ export const takeSteps = async (
       isAdjacent(s.pos, next);
     if (!legal) {
       stopped = true;
-      break;
-    }
-
-    // Rubble stops the walk. The first explorer loosens it; a different one clears it.
-    if (rubbleOf(cave, rubbleState, next) !== 'none') {
-      stopped = true;
-      bumped = true;
-      const rubbleKey = keys.rubble(date.week);
-      const raw = rubbleState.raw[String(next)];
-      if (!raw) {
-        if (s.light < 1) break;
-        if (
-          (await store.hSetNX(
-            rubbleKey,
-            String(next),
-            `${player.id}|${player.name}`
-          )) === 1
-        ) {
-          s.light -= 1;
-          events.push({
-            type: 'rubble',
-            idx: next,
-            state: 'loose',
-            with: null,
-          });
-        }
-        break;
-      }
-      const [loosenerId, ...loosenerName] = raw.split('|');
-      if (loosenerId === player.id) {
-        events.push({ type: 'rubble', idx: next, state: 'wait', with: null });
-        break;
-      }
-      if (s.light < 1) break;
-      if ((await store.hIncrBy(rubbleKey, `${next}:clearing`, 1)) !== 1) break;
-      await store.hSet(rubbleKey, { [String(next)]: 'clear' });
-      s.light -= 1;
-      scoreGain += RUBBLE_SCORE;
-      if (loosenerId)
-        await store.zIncrBy(keys.leaders(date.week), loosenerId, RUBBLE_SCORE);
-      events.push({
-        type: 'rubble',
-        idx: next,
-        state: 'clear',
-        with: loosenerName.join('|') || null,
-      });
       break;
     }
 
@@ -819,6 +773,28 @@ export const takeSteps = async (
       s.light += FLASK_LIGHT;
       mark = 'o';
       events.push({ type: 'flask', idx: next, light: FLASK_LIGHT });
+    }
+    const lampRaw = lampsRaw[String(next)];
+    if (lampRaw) {
+      const lamp = parseLamp(lampRaw);
+      if (
+        lamp.id !== player.id &&
+        (await store.hSetNX(
+          keys.lampsTaken(date.week),
+          String(next),
+          player.name
+        )) === 1
+      ) {
+        s.light += lamp.light;
+        mark = 'l';
+        events.push({
+          type: 'lamp',
+          idx: next,
+          light: lamp.light,
+          by: lamp.by,
+        });
+        await store.zIncrBy(keys.leaders(date.week), lamp.id, LAMP_SCORE);
+      }
     }
     if (cave.relics[region] === next) {
       const first = await store.hSetNX(
@@ -867,7 +843,7 @@ export const takeSteps = async (
     if (s.log.length < MAX_LOG) s.log += mark;
   }
 
-  if (confirmedSteps > 0 || bumped) {
+  if (confirmedSteps > 0) {
     scoreGain += settleDeeds(date, s, events);
 
     const writes: Promise<unknown>[] = [
@@ -902,22 +878,16 @@ export const takeSteps = async (
   }
 
   const seen = revealAround([...trodNew, s.pos]);
-  const seenList = [...seen];
-  const [items, signs, seenTrod, rubbleRaw] = await Promise.all([
+  const [items, signs, lamps] = await Promise.all([
     visibleItems(store, cave, date, seen, s),
     visibleSigns(store, date, seen, player.id),
-    store.hMGet(keys.trod(date.week), seenList.map(String)),
-    store.hGetAll(keys.rubble(date.week)),
+    visibleLamps(store, date, seen, player.id),
   ]);
-  const trodSeen = new Set(seenList.filter((_, k) => seenTrod[k] !== null));
   return {
     type: 'step',
     pos: s.pos,
     light: s.light,
-    tiles: classify(cave, date, seen, {
-      raw: rubbleRaw,
-      trod: (i) => trodSeen.has(i),
-    }),
+    tiles: classify(cave, date, seen),
     trodNew,
     flasks: items.flasks,
     relics: items.relics,
@@ -925,6 +895,7 @@ export const takeSteps = async (
     hint: hintFor(cave, date, s),
     stopped,
     signs,
+    lamps,
     deeds: deedViews(date, s),
     trailBy,
   };
@@ -999,6 +970,51 @@ export const placeSign = async (
   };
 };
 
+/** Leaves the explorer's remaining light, up to LAMP_MAX, in a lamp on their tile. Once a day. */
+export const leaveLamp = async (
+  store: Store,
+  player: Player & { id: string },
+  nowMs: number
+): Promise<LampResponse> => {
+  const date = caveDate(nowMs);
+  const cave = await caveOf(store, date.week);
+  const s = await loadDay(store, cave, date, player.id);
+  if (!s.started) throw new GameError('Explore a little first.');
+  if (s.lamp) throw new GameError('You have already left a lamp today.');
+  if (s.light < 1) throw new GameError('Your lantern is empty.');
+  const light = Math.min(s.light, LAMP_MAX);
+  const placed = await store.hSetNX(
+    keys.lamps(date.week),
+    String(s.pos),
+    `${light}|${player.id}|${player.name}`
+  );
+  if (placed !== 1)
+    throw new GameError('A lamp was left here already. Try another tile.');
+  s.light -= light;
+  s.lamp = true;
+  await saveDay(store, date, player.id, s);
+  return {
+    type: 'lamp',
+    lamp: { idx: s.pos, light, by: player.name, mine: true },
+    light: s.light,
+  };
+};
+
+/** Names of the explorers who picked up this player's lamps this week. */
+const lampCarriers = async (
+  store: Store,
+  week: number,
+  id: string
+): Promise<string[]> => {
+  const [all, taken] = await Promise.all([
+    store.hGetAll(keys.lamps(week)),
+    store.hGetAll(keys.lampsTaken(week)),
+  ]);
+  return Object.entries(all)
+    .filter(([tile, raw]) => parseLamp(raw).id === id && taken[tile])
+    .map(([tile]) => taken[tile] as string);
+};
+
 /** Thanks a sign's author. Works once per sign, from the sign's tile or the one next to it. */
 export const kindleSign = async (
   store: Store,
@@ -1059,6 +1075,7 @@ export const getResult = async (
     relicFoundBy,
     lifeTiles,
     trailWalkers,
+    carriers,
   ] = await Promise.all([
     store.zScore(leadersKey, player.id),
     store.zRank(leadersKey, player.id),
@@ -1070,6 +1087,7 @@ export const getResult = async (
     store.hGet(keys.relics(date.week), String(date.dayIdx)),
     store.hGet(keys.life(player.id), 'tiles'),
     store.hLen(keys.trailWalkers(date.dayNum, player.id)),
+    lampCarriers(store, date.week, player.id),
   ]);
   const leaderNames = top.map((m) => names[m.member] ?? 'someone');
   const leaderAvatars = await avatarsOf(store, leaderNames);
@@ -1091,6 +1109,9 @@ export const getResult = async (
     relicToday: s.relic,
     relicFoundBy: relicFoundBy ?? null,
     trailWalkers,
+    lampCarriers: carriers,
+    canLamp: s.started && !s.lamp && s.light > 0,
+    light: s.light,
     community,
     leaders,
     todayRegion: regionInfo(themeFor(date.dayNum), date.dayIdx).name,
@@ -1137,6 +1158,8 @@ export const shareText = (
       ? Math.round((r.community.mapped / r.community.total) * 100)
       : 0;
   const last = [r.title.title, `🗺️ ${pct}% mapped together`];
+  if (r.lampCarriers.length > 0)
+    last.unshift(`🕯️ My lamp carried u/${r.lampCarriers[0]}`);
   if (r.trailWalkers > 0)
     last.unshift(
       `🤝 ${r.trailWalkers} ${

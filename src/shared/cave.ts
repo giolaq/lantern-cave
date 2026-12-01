@@ -58,8 +58,6 @@ export type Cave = {
   floorCounts: number[];
   /** Deep water: a dark water tile costs 2 light. */
   water: Set<number>;
-  /** Rubble: blocks the way until two different explorers clear it. */
-  rubble: Set<number>;
   /** A smaller second relic per region, awake once the main relic is found. */
   echoes: number[];
 };
@@ -240,22 +238,8 @@ export const generateCave = (seed: string): Cave => {
   return { seed, floor, entries, relics, flasks, floorCounts, ...features };
 };
 
-/** True when every target can still be reached from start with `blocked` removed. */
-const allReachable = (
-  floor: Uint8Array,
-  start: number,
-  region: number,
-  blocked: ReadonlySet<number>,
-  targets: readonly number[]
-): boolean => {
-  const open = new Uint8Array(floor);
-  for (const b of blocked) open[b] = 0;
-  const dist = regionDistances(open, start, region);
-  return targets.every((t) => dist.has(t));
-};
-
 /**
- * Water, rubble and echo relics. They use their own random stream, laid over a
+ * Water and echo relics. They use their own random stream, laid over a
  * finished cave, so adding them never moves a wall, relic or flask of an
  * existing seed.
  */
@@ -265,10 +249,9 @@ const placeFeatures = (
   entries: readonly number[],
   relics: readonly number[],
   flasks: readonly number[][]
-): { water: Set<number>; rubble: Set<number>; echoes: number[] } => {
+): { water: Set<number>; echoes: number[] } => {
   const rand = mulberry32(hashSeed(`${seed}:features`));
   const water = new Set<number>();
-  const rubble = new Set<number>();
   const echoes: number[] = [];
 
   for (let r = 0; r < REGION_COUNT; r++) {
@@ -331,23 +314,8 @@ const placeFeatures = (
         }
       }
     }
-
-    // Up to two rubble piles, never cutting the way to the relic, echo, flasks or exit.
-    const targets = [relic, echo, ...(flasks[r] ?? []), ...exits.slice(0, 1)];
-    const order = candidates.filter((i) => !water.has(i));
-    let placed = 0;
-    for (let tries = 0; tries < 40 && placed < 2 && order.length > 0; tries++) {
-      const at = order.splice(
-        Math.floor(rand() * order.length),
-        1
-      )[0] as number;
-      const trial = new Set([...rubble, at]);
-      if (!allReachable(floor, entry, r, trial, targets)) continue;
-      rubble.add(at);
-      placed++;
-    }
   }
-  return { water, rubble, echoes };
+  return { water, echoes };
 };
 
 // ---- Calendar -------------------------------------------------------------
