@@ -24,7 +24,7 @@ export const nextOpening = (region: string | null, remaining: number) => {
   if (remaining <= 0) {
     const text =
       remaining <= -DAY
-        ? 'Today’s lantern is ready.'
+        ? "Today's lantern is ready."
         : region
         ? `${region} is open.`
         : 'A new weekly cave is open.';

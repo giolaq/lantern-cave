@@ -59,7 +59,7 @@ test('an abandoned claim is taken over after it goes stale', async () => {
 });
 
 test('the pinned text points results to replies and talk to the top level', () => {
-  assert.match(THREAD_TEXT, /Share your descent here/);
+  assert.match(THREAD_TEXT, /Leave your mark here/);
   assert.match(THREAD_TEXT, /replies to this comment/);
   assert.match(THREAD_TEXT, /carved at the entrance/);
 });

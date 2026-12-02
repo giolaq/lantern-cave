@@ -53,7 +53,9 @@
     <div class="toast" id="toast" role="status"></div>
 
     <dialog class="sheet" id="sign-sheet" aria-label="Leave a sign">
-      <div class="sheet-title">Leave a sign here for other explorers</div>
+      <div class="sheet-title">
+        Leave a sign here for the explorers who come after you
+      </div>
       <div class="phrases" id="phrases"></div>
       <button class="btn" id="sign-cancel" type="button">Not now</button>
     </dialog>
@@ -124,7 +126,9 @@
           />
         </svg>
       </button>
-      <button class="btn" id="end-btn" type="button" hidden>End descent</button>
+      <button class="btn" id="end-btn" type="button" hidden>
+        Stop for today
+      </button>
     </footer>
 
     <dialog class="veil" id="help" aria-labelledby="help-title">
@@ -143,10 +147,12 @@
               <circle cx="16" cy="13" r="2.4" fill="#f2b04a" />
             </svg>
             <div>
-              <b>Tap a tile to walk.</b>
-              <span class="touch-only">Drag to look around, pinch to zoom.</span
+              Tap a tile and your explorer walks there.
+              <span class="touch-only"
+                >Drag to look around and pinch to zoom.</span
               ><span class="mouse-only"
-                >Arrow keys work too. Hover to see the cost.</span
+                >Arrow keys work too, and hovering a tile shows what the walk
+                will cost.</span
               >
             </div>
           </li>
@@ -162,8 +168,8 @@
               />
             </svg>
             <div>
-              <b>Light only burns in the dark.</b> Each new tile costs 1 light.
-              Trails anyone has lit are free.
+              Your lantern burns 1 light for every tile nobody has walked yet.
+              Any trail already lit, by you or by anyone else, costs nothing.
             </div>
           </li>
           <li>
@@ -172,8 +178,10 @@
               <path d="M16 4 23 16 16 28z" fill="#d9c4f2" />
             </svg>
             <div>
-              <b>Find today’s relic.</b> Your lantern’s flame leans toward it.
-              The first to reach it in each six-hour watch gets a bonus.
+              Somewhere in today's region lies a relic, and your flame leans
+              toward it. The day has four watches of six hours, and whoever
+              reaches the relic first in a watch earns a bonus. After that, a
+              smaller silver echo wakes elsewhere in the region.
             </div>
           </li>
           <li>
@@ -190,12 +198,8 @@
               <rect x="13" y="5" width="6" height="6" fill="#8a5a26" />
             </svg>
             <div>
-              <b>Oil flasks</b> give +5 light. Complete <b>3 daily deeds</b> for
-              bonus score. <b>Deep water</b> costs 2 light while dark.
-              <b>Leave a lamp</b> once a day: your remaining light waits on your
-              tile for the next explorer, and you score when they pick it up.
-              Once the relic is found, a silver <b>echo</b> wakes somewhere
-              else.
+              Oil flasks refill 5 light. Deep water burns 2 light until someone
+              has crossed it. Each day also sets you 3 deeds for extra score.
             </div>
           </li>
           <li>
@@ -204,8 +208,9 @@
               <path d="M6 8h17l4 4-4 4H6z" fill="#b08655" />
             </svg>
             <div>
-              <b>Leave a sign</b> for others. <b>Kindle</b> theirs to thank
-              them: +1 light for you, score for them.
+              Leave a sign for whoever comes after you, and kindle other
+              explorers' signs to thank them. Before you stop, you can leave
+              your remaining light in a lamp for the next explorer to take.
             </div>
           </li>
           <li>
@@ -215,14 +220,14 @@
               <circle cx="21" cy="23" r="3.5" fill="#96c8ff" opacity=".6" />
             </svg>
             <div>
-              <b>Everyone shares one cave.</b> When others walk a trail you lit,
-              you score. A new region opens each day; come back tomorrow to go
-              deeper.
+              The whole subreddit shares this one map, and you score whenever
+              someone walks a trail you lit. A deeper region opens every day at
+              midnight UTC.
             </div>
           </li>
         </ul>
         <button class="btn btn-primary" id="help-close" type="button">
-          Back to the cave
+          Back to the map
         </button>
       </section>
     </dialog>
@@ -239,7 +244,8 @@
           <p class="trail-note" id="trail-note" hidden></p>
           <div class="mapped">
             <div class="mapped-row">
-              <span>Cave mapped together</span><span id="mapped-pct">0%</span>
+              <span>Mapped by everyone so far</span
+              ><span id="mapped-pct">0%</span>
             </div>
             <div class="mapped-bar">
               <div class="mapped-fill" id="mapped-fill"></div>
@@ -260,16 +266,17 @@
             aria-label="Snapshot preview"
           ></div>
           <button class="btn btn-wide" id="share-btn" type="button">
-            Post snapshot to comments
+            Post a snapshot to the share thread
           </button>
           <p class="mapped-sub">
-            Tomorrow the top comment on this post is carved at the entrance.
+            The comment with the most upvotes here is carved at tomorrow's
+            entrance.
           </p>
           <button class="btn btn-wide" id="join-btn" type="button" hidden>
             Join the subreddit
           </button>
           <details id="result-details">
-            <summary>Deeds, streak and weekly rank</summary>
+            <summary>Deeds, streak and this week's rank</summary>
             <div class="stats">
               <div class="stat">
                 <div class="stat-num" id="st-streak">0</div>

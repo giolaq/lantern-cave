@@ -65,7 +65,7 @@ const load = async (): Promise<void> => {
       } of ${REGION_COUNT} · ${theme.tagline}`;
       el('title').textContent = s.regionName;
       el('blurb').textContent = s.inscription
-        ? `Carved at the entrance: “${s.inscription.text}” u/${s.inscription.by}`
+        ? `Carved at the entrance: "${s.inscription.text}" u/${s.inscription.by}`
         : s.signKindles > 0
         ? `Your signs earned ${plural(
             s.signKindles,
@@ -80,7 +80,7 @@ const load = async (): Promise<void> => {
       drawTrail(s.trail, region.accent);
       el('entrance').hidden = true;
       el('trail-figure').hidden = false;
-      el('trail-caption').textContent = `Today's lit paths in ${s.regionName}`;
+      el('trail-caption').textContent = `Today's lit trails in ${s.regionName}`;
     }
 
     const pct =
@@ -99,7 +99,7 @@ const load = async (): Promise<void> => {
     )} today · ${relic}`;
     const goal = s.community.goal;
     el('goal').textContent = goal.warmedToday
-      ? `Yesterday's goal was reached: everyone has +${goal.light} light today.`
+      ? `Yesterday's explorers met their goal: every lantern holds ${goal.light} more light today.`
       : goal.mapped >= goal.needed
       ? `Goal reached: everyone gets +${goal.light} light tomorrow.`
       : `Light ${goal.needed} tiles here today and everyone gets +${goal.light} light tomorrow (${goal.mapped} so far).`;
@@ -117,7 +117,7 @@ const load = async (): Promise<void> => {
 
     todayUrl = s.todayUrl;
     el('enter').textContent = todayUrl
-      ? 'Open today’s post'
+      ? "Open today's post"
       : s.light === 0
       ? 'See the map'
       : `Enter the ${theme.place}`;

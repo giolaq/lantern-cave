@@ -986,9 +986,9 @@ export const leaveLamp = async (
   const date = caveDate(nowMs);
   const cave = await caveOf(store, date.week);
   const s = await loadDay(store, cave, date, player.id);
-  if (!s.started) throw new GameError('Explore a little first.');
+  if (!s.started) throw new GameError('Light a tile first.');
   if (s.lamp) throw new GameError('You have already left a lamp today.');
-  if (s.light < 1) throw new GameError('Your lantern is empty.');
+  if (s.light < 1) throw new GameError('Your lantern is dry.');
   const light = Math.min(s.light, LAMP_MAX);
   const placed = await store.hSetNX(
     keys.lamps(date.week),
@@ -996,7 +996,7 @@ export const leaveLamp = async (
     `${light}|${player.id}|${player.name}`
   );
   if (placed !== 1)
-    throw new GameError('A lamp was left here already. Try another tile.');
+    throw new GameError('A lamp already burns here. Try another tile.');
   s.light -= light;
   s.lamp = true;
   await saveDay(store, date, player.id, s);
@@ -1170,12 +1170,12 @@ export const shareText = (
       : 0;
   const last = [r.title.title, `🗺️ ${pct}% mapped together`];
   if (r.lampCarriers.length > 0)
-    last.unshift(`🕯️ My lamp carried u/${r.lampCarriers[0]}`);
+    last.unshift(`🕯️ u/${r.lampCarriers[0]} took up my lamp`);
   if (r.trailWalkers > 0)
     last.unshift(
       `🤝 ${r.trailWalkers} ${
         r.trailWalkers === 1 ? 'explorer' : 'explorers'
-      } walked my trail`
+      } walked my trails`
     );
   if (r.streak > 1) last.unshift(`🔥 ${r.streak}-day streak`);
   return [
@@ -1198,8 +1198,8 @@ export const claimShare = async (
   const date = caveDate(nowMs);
   const cave = await caveOf(store, date.week);
   const s = await loadDay(store, cave, date, player.id);
-  if (!s.started) throw new GameError('Explore a little first.');
-  if (s.shared) throw new GameError('You have already posted today’s result.');
+  if (!s.started) throw new GameError('Light a tile first.');
+  if (s.shared) throw new GameError("You have already posted today's result.");
   s.shared = true;
   await saveDay(store, date, player.id, s);
   return (await getResult(store, player, nowMs)).shareText;
@@ -1232,7 +1232,7 @@ export const claimFlair = async (
   return true;
 };
 
-/** Count thanks across this expedition’s signs without exposing their locations. */
+/** Count thanks across this expedition's signs without exposing their locations. */
 const signKindlesFor = async (
   store: Store,
   week: number,
@@ -1434,6 +1434,6 @@ export const getRecap = async (
 export const recapTitle = (week: number, nowMs: number): string => {
   const date = caveDate(nowMs);
   return week < date.week
-    ? 'Lantern · The week’s map: everything we lit together'
+    ? "Lantern · The week's map: everything we lit together"
     : `Lantern · The map so far (day ${date.dayIdx + 1} of ${REGION_COUNT})`;
 };

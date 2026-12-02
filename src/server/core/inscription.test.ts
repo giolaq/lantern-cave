@@ -67,7 +67,7 @@ test('only the first line is carved, as plain text and at most 100 characters', 
     'lantern-cave'
   );
   assert.equal(long?.text.length, 100);
-  assert.ok(long?.text.endsWith('…'));
+  assert.ok(long?.text.endsWith('...'));
   assert.equal(
     pickInscription([comment({ body: 'ok' })], POST, 'lantern-cave'),
     null

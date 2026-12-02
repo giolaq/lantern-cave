@@ -167,10 +167,7 @@ test('walks with no accepted steps leave an untouched descent unstarted', async 
     assert.deepEqual(step.events, []);
     assert.deepEqual(step.trodNew, []);
     assert.deepEqual(await getSession(store, ada, MONDAY), session);
-    await assert.rejects(
-      claimShare(store, ada, MONDAY),
-      /Explore a little first/
-    );
+    await assert.rejects(claimShare(store, ada, MONDAY), /Light a tile first/);
   }
 });
 

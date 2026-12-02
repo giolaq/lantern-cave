@@ -142,7 +142,7 @@ const draw = (elapsed: number | null): void => {
 
 const render = (r: RecapResponse): void => {
   el('kicker').textContent = r.final
-    ? 'The week’s map'
+    ? "The week's map"
     : `The map so far · day ${r.open} of ${REGION_COUNT}`;
   el('title').textContent = r.final
     ? 'Everything we lit together'
@@ -208,7 +208,7 @@ const render = (r: RecapResponse): void => {
       }, more than anyone.`
     : '';
   el('sign').textContent = r.topSign
-    ? `Most-kindled sign: “${r.topSign.phrase}” by u/${r.topSign.by}, kindled ${
+    ? `Most-kindled sign: "${r.topSign.phrase}" by u/${r.topSign.by}, kindled ${
         r.topSign.kindles
       } ${r.topSign.kindles === 1 ? 'time' : 'times'}.`
     : '';

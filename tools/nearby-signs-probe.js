@@ -9,7 +9,7 @@ const checkJunction = () => {
   const text = (id) => get(id).textContent;
   const matches = (who, phrase, count, available) =>
     text('sign-by') === who + ' · ' + count &&
-    text('sign-phrase') === '“' + phrase + '”' &&
+    text('sign-phrase') === '"' + phrase + '"' &&
     (!action.disabled && !action.hidden) === available;
   if (!matches('Your sign', 'Dead end', '0 kindles', false)) return;
   const seen = new Set();

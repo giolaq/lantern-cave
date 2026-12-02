@@ -24,7 +24,7 @@ function probe() {
         [6, 'Light'],
         [5, 'Low light'],
         [1, 'Low light'],
-        [0, 'Light empty'],
+        [0, 'Out of light'],
         [7, 'Light'],
       ]) {
         balance = amount;

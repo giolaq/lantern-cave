@@ -13,7 +13,7 @@ export async function checkGuestSign(previewUrl, readDOM) {
   const kindle = dom.match(/<button\b[^>]*\bid="kindle-btn"[^>]*>/)?.[0];
   assert.ok(sign && !/\bhidden\b/.test(sign), 'guests can read a nearby sign');
   assert.match(dom, /u\/signwriter · 0 kindles/);
-  assert.match(dom, /“Relic this way”/);
+  assert.match(dom, /"Relic this way"/);
   assert.match(
     dom,
     /<button[^>]*id="next-sign"[^>]*hidden[^>]*>/,

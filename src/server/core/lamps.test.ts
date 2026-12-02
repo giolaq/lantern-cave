@@ -123,7 +123,7 @@ test('the next explorer picks the lamp up and the giver is thanked', async () =>
 
   const result = await getResult(store, ada, MONDAY);
   assert.deepEqual(result.lampCarriers, ['bo']);
-  assert.match(result.shareText, /🕯️ My lamp carried u\/bo/);
+  assert.match(result.shareText, /🕯️ u\/bo took up my lamp/);
   const boResult = await getResult(store, bo, MONDAY);
   assert.match(boResult.route, /🕯️/);
 });
