@@ -39,7 +39,7 @@ import { nextOpening, resultOpeningFor } from './result-countdown.ts';
 import { sessionLoader } from './session-loader.ts';
 import { createWalkHints } from './walk-hints.ts';
 import { isMuted, setMuted, setSoundTheme, sfx, unlockSound } from './sound.ts';
-import { previewWalk } from '../shared/walk.ts';
+import { previewWalk, walkPose } from '../shared/walk.ts';
 import { adviceText, lowLightAdvice } from '../shared/advice.ts';
 import { reportCheckpoint } from './journey.ts';
 
@@ -1537,12 +1537,10 @@ const draw = (frameTime: number): void => {
   // Lantern position along the current walk.
   let bob = 0;
   let stride = 0;
-  if (walk && walk.path.length > 0 && !reduced) {
-    const t = (frameTime - walk.startedAt) / STEP_MS;
-    const n = Math.min(walk.path.length - 1, Math.floor(t));
-    const frac = Math.min(1, t - n);
-    const a = n === 0 ? walk.from : (walk.path[n - 1] as number);
-    const b = walk.path[n] as number;
+  const t = walk ? (frameTime - walk.startedAt) / STEP_MS : 0;
+  const pose = walk && !reduced ? walkPose(walk.path, walk.from, t) : null;
+  if (pose) {
+    const { a, b, frac } = pose;
     drawX = idxX(a) + (idxX(b) - idxX(a)) * frac;
     drawY = idxY(a) + (idxY(b) - idxY(a)) * frac;
     const screenDx = idxX(b) - idxX(a) - (idxY(b) - idxY(a));
