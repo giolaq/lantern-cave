@@ -4,46 +4,53 @@ A daily game for Reddit, built on Devvit Web. Everyone in the subreddit explores
 
 ## How to play
 
-1. Open today's post and tap **Enter the cave**.
+1. Open today's post and tap **Enter the cave**. Everyone starts the day at the entrance of the newly opened region.
 2. Tap any floor tile to walk there. Drag to look around, pinch (or scroll) to zoom. Arrow keys and WASD work on desktop, and hovering a tile shows the route and what it will cost.
-3. **Light only burns in the dark.** Stepping on a tile nobody has walked costs 1 light. Walking trails that you or anyone else already lit is free.
-4. The lantern flame leans toward today's relic. Find it for a score bonus.
+3. **Light only burns in the dark.** Stepping on a tile nobody has walked costs 1 light, and **deep water** (blue tiles) costs 2 while it is dark. Walking trails that you or anyone else already lit is free.
+4. The lantern flame leans toward today's **relic**. Reaching it gives score, and the first explorer to reach it in each six-hour UTC watch (night, dawn, day, dusk) gets a +10 bonus, so every time zone has a race. Once anyone finds the relic, a smaller silver **echo** wakes somewhere else in the region; after you reach the relic, your flame turns to the echo.
 5. Oil flasks give +5 light, once per explorer.
 6. Each day has three **deeds**: find the relic, plus two that rotate (light 20 tiles, pick up a flask, reach the bottom of the region, leave a sign). The diamonds under the region name track them.
-7. Leave one **sign** a day from a fixed list of phrases ("Relic this way", "Dead end"...). Other explorers can **kindle** it: they get +1 light, you get score.
-8. Other explorers show up on the map as their Snoovatars, standing where they stopped today. Walking someone's trail tells you whose it is.
-9. Tap **View progress** while you still have light, or **See today’s result** when it runs out. The card shows your tiles, the community’s map, and the next opening. Expand the details for deeds, streaks and ranks. Once you’ve walked, you can post one snapshot to the day’s comments. Later steps update the card while the posted snapshot stays the same. The emoji card keeps locations secret:
+7. **Your trails pay you back.** When another explorer walks a tile you lit first, you get +2, once per walker per day.
+8. **Leave a lamp.** Once a day you can leave your remaining light, up to 15, in a lamp on your tile (the lantern button by the map, tapped twice). The next explorer who steps on it picks the light up and carries it deeper; you get +5. Lamps stay on the map for the rest of the week.
+9. Leave one **sign** a day from a fixed list of phrases ("Relic this way", "Dead end"...). Other explorers can **kindle** it: they get +1 light, you get score.
+10. **A shared daily goal.** If the subreddit walks 40% of today's region, everyone's lantern holds +10 light tomorrow. The splash and the result card show the progress.
+11. Other explorers show up on the map as their Snoovatars, standing where they were last active today. Walking someone's trail tells you whose it is.
+12. When your light runs low, the tip under the map names the best thing you can still reach: the relic, a lamp, a flask or the deepest row.
+13. Tap **View progress** while you still have light, or **See today’s result** when it runs out. The card shows your tiles, who walked your trails, the community’s map and goal, and the next opening. Expand the details for deeds, streaks and ranks. Once you’ve walked, you can post one snapshot to the day’s comments. The card keeps locations secret; the 🧭 line is the shape of your day (🟨 dark, ⬛ free trail, 🛢️ flask, 💎 relic, ✨ echo, 🕯️ lamp), in order:
 
-   ```
-   🏮 Lantern · Day 3 · The Flooded Gallery
-   🟨🟨🟨🟨🟨🟨🟨⬛⬛⬛ 21 tiles lit
-   💎👣⬜ 2/3 deeds · relic found
-   🔥 5-day streak · Torchbearer · 🗺️ 42% mapped together
-   ```
+    ```
+    🏮 Lantern · Day 3 · The Flooded Gallery
+    🟨🟨🟨🟨🟨🟨🟨⬛⬛⬛ 21 tiles lit
+    🧭 ⬛⬛⬛🟨🟨🛢️🟨💎🟨🟨⬛🕯️
+    💎👣⬜ 2/3 deeds · relic found
+    🔥 5-day streak · 🤝 3 explorers walked my trail · 🕯️ My lamp carried u/bo · Torchbearer · 🗺️ 42% mapped together
+    ```
 
-10. On Monday, when a new cave opens, the old one gets a **map post**: the whole week's shared map lighting up region by region, who found each relic, the top explorers and the most-kindled sign. Moderators can also post **the map so far** at any time from the subreddit menu.
+14. **Comments become part of the cave.** Each day, the top comment on yesterday's post (not a result card, and not one a moderator removed) is carved at today's entrance, on the splash and as you enter.
+15. On Monday, when a new cave opens, the old one gets a **map post**: the whole week's shared map lighting up region by region, who found each relic, the top explorers and the most-kindled sign. Moderators can also post **the map so far** at any time from the subreddit menu; it never shows where today's relic is.
 
 Lifetime tiles earn rank titles (Wanderer, Torchbearer, Pathfinder, Cartographer, Deepwalker, Lamplighter), shown as your user flair in the subreddit.
 
 A new region of the cave opens every day at 00:00 UTC. A new cave starts every Monday.
 
-## What is in this MVP
+## What is in this build
 
-- A shared cave per week, seven regions, generated from a secret seed that stays on the server.
+- A shared cave per week, seven regions, generated from a secret seed that stays on the server. Deep water and echo relics are laid over each cave from the same seed.
 - Server-validated movement: the client only ever receives tiles that have been revealed.
-- Daily light (30, or 60 when fewer than 10 people explored the day before).
-- Relics, oil flasks, a weekly leaderboard and daily streaks.
-- An inline splash screen with live community progress.
+- Daily light (30, or 60 when fewer than 10 people explored the day before), +10 the day after the community goal is met.
+- Relics with a first-finder bonus per six-hour watch, echo relics, oil flasks, lamps, a weekly leaderboard and daily streaks.
+- Score for the explorers whose trails and lamps others use.
+- An inline splash screen with live community progress, the daily goal and the carved comment.
 - One post per day, created by the scheduler, the install trigger, or the moderator menu.
 - A weekly map post (and a moderator "map so far" post) with a replay of the week, relic finders and top explorers.
 - Snoovatars on the map, the leaderboard and the map post. Players without one get a hooded figure.
-- A first-visit marker that points at the nearest dark tile, so the first tap teaches the core rule.
-
+- A first-visit marker that points at the nearest dark tile, so the first tap teaches the core rule, and a low-light hint toward what is still reachable.
 - Deeds, signs and kindling, rank titles with user flair, and posting your result as a comment.
 - A 2.5D isometric renderer with lantern shadows, a look for each region (crystals, pools, mushrooms, cave paintings) and synthesised sound with a mute button.
 - Touch controls and layouts for phones (portrait and landscape), tablets and dual-screen foldables.
+- [Devvit Journeys](#daily-journey-analytics) analytics for entry, first light, results and next-day returns.
 
-Not built yet: realtime updates and Journeys events (the Devvit 0.15 SDK has no public Journeys API).
+Not built yet: realtime updates (other explorers' moves appear when you walk or reopen the cave).
 
 ## Themes
 
@@ -55,23 +62,29 @@ Moderators of the subreddit can refill their lantern to keep testing: type `refi
 
 To preview the other themes, type `biome` or tap the region name five times. This only changes your own screen, so anyone can use it.
 
+To start the week over, moderators can choose **Lantern: wipe this week (testing)** from the subreddit menu, twice within 60 seconds. It deletes this week's map, trails, relics, lamps, signs, scores and everyone's progress, and starts a new cave. Lifetime tiles, streaks and posts stay. It cannot be undone. Remove this menu item before listing the app publicly.
+
 ## Project layout
 
-| Path                       | What it holds                                               |
-| -------------------------- | ----------------------------------------------------------- |
-| `src/shared/cave.ts`       | Cave generation, tile helpers, the weekly calendar          |
-| `src/shared/api.ts`        | Request and response types shared by client and server      |
-| `src/shared/lore.ts`       | Rank titles, daily deeds and sign phrases                   |
-| `src/shared/themes.ts`     | The three themes, their region names and the daily pick     |
-| `src/server/core/game.ts`  | All game rules; talks to Redis through a small `Store` type |
-| `src/server/core/store.ts` | The `Store` type and an in-memory version for tests         |
-| `src/server/core/post.ts`  | Creates the daily post exactly once                         |
-| `src/server/routes/`       | `/api/*` endpoints for the client, `/internal/*` for Reddit |
-| `src/client/game.*`        | The canvas game (expanded view)                             |
-| `src/client/sound.ts`      | Synthesised sound effects                                   |
-| `src/client/splash.*`      | The inline post view                                        |
-| `src/client/recap.*`       | The weekly map post                                         |
-| `tools/preview.ts`         | Local preview server with an in-memory store                |
+| Path                             | What it holds                                               |
+| -------------------------------- | ----------------------------------------------------------- |
+| `src/shared/cave.ts`             | Cave generation, tile helpers, the weekly calendar          |
+| `src/shared/api.ts`              | Request and response types shared by client and server      |
+| `src/shared/lore.ts`             | Rank titles, daily deeds and sign phrases                   |
+| `src/shared/themes.ts`           | The three themes, their region names and the daily pick     |
+| `src/server/core/game.ts`        | All game rules; talks to Redis through a small `Store` type |
+| `src/server/core/store.ts`       | The `Store` type and an in-memory version for tests         |
+| `src/server/core/post.ts`        | Creates the daily post exactly once                         |
+| `src/server/core/inscription.ts` | Picks and stores the comment carved at each entrance        |
+| `src/server/core/wipe.ts`        | The moderator's week wipe                                   |
+| `src/shared/walk.ts`             | Route cost previews shared by client and tests              |
+| `src/shared/advice.ts`           | The low-light hint                                          |
+| `src/server/routes/`             | `/api/*` endpoints for the client, `/internal/*` for Reddit |
+| `src/client/game.*`              | The canvas game (expanded view)                             |
+| `src/client/sound.ts`            | Synthesised sound effects                                   |
+| `src/client/splash.*`            | The inline post view                                        |
+| `src/client/recap.*`             | The weekly map post                                         |
+| `tools/preview.ts`               | Local preview server with an in-memory store                |
 
 ## Run it
 
@@ -91,7 +104,7 @@ npm run build
 npm run preview -- --seed-crowd
 ```
 
-Open `http://localhost:5173/splash.html` and choose **Enter the cave**. To rehearse an older demo permalink, use `/splash.html?post=previous&user=ada`. Choose **Open today’s post** and then **Enter the cave**. The preview carries the same explorer through both screens. Add `?user=name` to play as someone else, or `?user=anon` to see the logged-out view. `--seed-crowd` adds six simulated explorers so the map has trails and signs; leave it off to see an untouched cave. Open `/preview/near-relic?user=name` to walk that explorer next to today's relic. Shared results are printed to the server log instead of posted. Open `http://localhost:5173/recap.html` to see the map post for the current week; the simulated explorers get stand-in Snoovatars.
+Open `http://localhost:5173/splash.html` and choose **Enter the cave**. To rehearse an older demo permalink, use `/splash.html?post=previous&user=ada`. Choose **Open today’s post** and then **Enter the cave**. The preview carries the same explorer through both screens. Add `?user=name` to play as someone else, or `?user=anon` to see the logged-out view. `--seed-crowd` adds six simulated explorers so the map has trails and signs, plus a sample carved comment; leave it off to see an untouched cave. Open `/preview/near-relic?user=name` to walk that explorer next to today's relic, and `/preview/wipe` to wipe the week as a moderator would (no confirmation locally). Shared results are printed to the server log instead of posted. Open `http://localhost:5173/recap.html` to see the map post for the current week; the simulated explorers get stand-in Snoovatars.
 
 ### Play on Reddit
 
@@ -125,6 +138,7 @@ The lifetime hash `life:{userId}` tracks lit tiles and whether the explorer has 
 | `d:{day}:trail:{userId}` | hash       | walkers who used that explorer's trails that day                  |
 | `d:{day}:inscription`    | hash       | text and author of the comment carved at that day's entrance      |
 | `posts`                  | hash       | UTC day number → confirmed daily post ID                          |
+| `wipe-armed`             | hash       | moderator id → when they first chose the week wipe                |
 | `recaps`                 | hash       | week → final recap ID, or week:day → active map ID                |
 | `post-claims`            | hash       | posts:day or recaps:field → timestamp and unique submission token |
 
