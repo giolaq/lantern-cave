@@ -40,7 +40,7 @@ test('Sunday countdown opens the weekly cave and survives a long suspension', ()
     delay: 0,
   });
   assert.deepEqual(nextOpening('Old region', -86_400_000), {
-    text: 'Today’s lantern is ready.',
+    text: "Today's lantern is ready.",
     delay: 0,
   });
 });

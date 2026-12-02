@@ -109,7 +109,7 @@ test('walking someone’s trail credits them once per walker per day', async () 
 
   const result = await getResult(store, ada, MONDAY_NIGHT);
   assert.equal(result.trailWalkers, 2);
-  assert.match(result.shareText, /🤝 2 explorers walked my trail/);
+  assert.match(result.shareText, /🤝 2 explorers walked my trails/);
   assert.equal((await getResult(store, bo, MONDAY_NIGHT)).trailWalkers, 0);
 
   // The next day bo can thank ada again.

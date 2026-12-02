@@ -10,9 +10,9 @@ const WAITS = 8;
 
 /** The text of the pinned comment. Results are replies to it, so top-level comments stay for conversation. */
 export const THREAD_TEXT = [
-  '🏮 **Share your descent here.**',
-  'Snapshots posted from the game land as replies to this comment.',
-  'Top-level comments are for talking with other explorers: tell the next one what you found. Tomorrow, the top comment is carved at the entrance.',
+  '🏮 **Leave your mark here.**',
+  'Snapshots posted from the game appear as replies to this comment.',
+  'Use the comments below to talk to other explorers. Warn them about dead ends or point them to the relic. Tomorrow, the comment with the most upvotes is carved at the entrance.',
 ].join('\n\n');
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));

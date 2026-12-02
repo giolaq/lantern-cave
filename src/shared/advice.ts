@@ -68,7 +68,7 @@ export const lowLightAdvice = (o: {
 };
 
 const GOAL_TEXT: Record<Goal, string> = {
-  relic: 'today’s relic',
+  relic: "today's relic",
   lamp: 'a lamp someone left',
   flask: 'an oil flask',
   depth: 'the deepest row',
@@ -82,4 +82,4 @@ export const adviceText = (advice: Advice | null): string =>
           ? 'all on lit trails'
           : `${advice.cost} dark ${advice.cost === 1 ? 'step' : 'steps'}`
       }.`
-    : 'Low light. Lit trails are still free, so look for a deed along them.';
+    : 'Low light. Lit trails still cost nothing, so look for a deed along them.';

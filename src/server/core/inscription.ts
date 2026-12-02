@@ -42,7 +42,7 @@ export const pickInscription = (
     const line = plainLine(c.body);
     if (line.length < 3) continue;
     const text =
-      line.length > MAX_LENGTH ? `${line.slice(0, MAX_LENGTH - 1)}…` : line;
+      line.length > MAX_LENGTH ? `${line.slice(0, MAX_LENGTH - 3)}...` : line;
     if (!best || c.score > best.score)
       best = { text, by: c.authorName, score: c.score };
   }

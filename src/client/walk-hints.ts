@@ -14,13 +14,13 @@ export const createWalkHints = (lessons: WalkLessons) => {
     explainedDark ||= dark;
     explainedTrail ||= trail;
     if (dark && trail)
-      return 'Each dark tile cost 1 light. Lit trails were free.';
+      return 'Each dark tile you lit burned 1 light. Trails already lit cost nothing.';
     if (dark)
-      return 'Each dark tile cost 1 light. Everyone can follow for free.';
+      return 'That tile burned 1 light. Anyone can now walk it for free.';
     if (trail)
       return trailBy
-        ? `You followed u/${trailBy}’s trail for free.`
-        : 'You followed a lit trail for free.';
+        ? `The trail u/${trailBy} lit cost you nothing.`
+        : 'That lit trail cost you nothing.';
     return null;
   };
 };

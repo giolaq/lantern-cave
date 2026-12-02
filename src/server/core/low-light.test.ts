@@ -27,7 +27,7 @@ test('advice finds a flask within the remaining light', () => {
 test('advice ignores goals the light cannot reach', () => {
   const advice = lowLightAdvice({ ...base, flasks: new Set([toIdx(9, 5)]) });
   assert.equal(advice, null);
-  assert.match(adviceText(advice), /Lit trails are still free/);
+  assert.match(adviceText(advice), /Lit trails still cost nothing/);
 });
 
 test('lit trails cost nothing on the way', () => {

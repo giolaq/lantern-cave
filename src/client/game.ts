@@ -299,20 +299,19 @@ const currentTip = (): string => {
   if (!session) return '';
   if (tipOverride) return tipOverride;
   if (!session.loggedIn)
-    return 'Log in to Reddit to carry a lantern. You can still look around.';
+    return 'Log in to Reddit to carry a lantern. Until then you can look along the lit trails.';
   if (light <= 0)
-    return 'Your lantern is out. Old trails are still free to walk.';
+    return 'Your lantern is dry. Trails already lit still cost nothing to walk.';
   if (!burnedToday && session.walkLessons.dark)
-    return 'Tap a tile to walk. Dark tiles cost 1 light.';
-  if (hint.near) return 'The flame is straining. Something is very close.';
+    return 'Tap a tile to walk there. Each dark tile burns 1 light.';
+  if (hint.near) return 'Your flame strains toward something very close.';
   if (light <= LOW_LIGHT) return lowLightTip();
-  if (trailBy)
-    return `You are walking u/${trailBy}’s trail. It costs no light.`;
+  if (trailBy) return `You walk the trail u/${trailBy} lit. It costs no light.`;
   if (hint.dir !== null)
     return deeds.some((d) => d.id === 'relic' && d.done)
-      ? 'The flame leans toward the relic’s echo, a smaller silver relic.'
-      : 'The flame leans toward today’s relic.';
-  return 'Relic found. Spend the rest of your light on the map.';
+      ? 'Your flame turns toward the echo, a small silver relic hidden elsewhere.'
+      : "Your flame leans toward today's relic.";
+  return "You hold today's relic. Spend what light you have left on new ground.";
 };
 
 let selectedSign: number | null = null;
@@ -354,7 +353,7 @@ const renderDeeds = (popId?: string): void => {
   const done = deeds.filter((d) => d.done).length;
   deedsEl.setAttribute(
     'aria-label',
-    `Today’s deeds: ${done} of ${deeds.length} done`
+    `Today's deeds: ${done} of ${deeds.length} done`
   );
 };
 
@@ -370,7 +369,7 @@ const refreshHud = (bump = false): void => {
   lightEl.classList.toggle('low', low);
   lightEl.classList.toggle('empty', spent);
   lightLabelEl.textContent = spent
-    ? 'Light empty'
+    ? 'Out of light'
     : low
     ? 'Low light'
     : 'Light';
@@ -382,7 +381,7 @@ const refreshHud = (bump = false): void => {
     lightNumEl.classList.add('bump');
   }
   tipEl.textContent = currentTip();
-  endBtn.textContent = spent ? 'See today’s result' : 'View progress';
+  endBtn.textContent = spent ? "See today's result" : 'View progress';
   endBtn.classList.toggle('ready', spent);
   endBtn.hidden = !session.loggedIn;
   endBtn.disabled = busy;
@@ -407,7 +406,7 @@ const refreshHud = (bump = false): void => {
     selectedSign = near.idx;
     nextSignBtn.hidden = nearby.length < 2;
     nextSignBtn.textContent = `Next sign · ${index + 1}/${nearby.length}`;
-    el('sign-phrase').textContent = `“${SIGN_PHRASES[near.phrase] ?? '…'}”`;
+    el('sign-phrase').textContent = `"${SIGN_PHRASES[near.phrase] ?? '...'}"`;
     const warmth = near.kindles === 1 ? '1 kindle' : `${near.kindles} kindles`;
     el('sign-by').textContent = near.mine
       ? `Your sign · ${warmth}`
@@ -522,10 +521,10 @@ const celebrate = (event: GameEvent, at: number): void => {
     );
     toast(
       event.first
-        ? `You are the first to find the relic of ${name}. +10 bonus.`
+        ? `You reach the relic of ${name} before anyone else. +10`
         : event.watch
-        ? `First to the relic this ${event.watch} watch. +10 bonus.`
-        : `You found the relic of ${name}.`,
+        ? `First to the relic in the ${event.watch} watch. +10`
+        : `You reach the relic of ${name}.`,
       3400
     );
     return;
@@ -536,8 +535,8 @@ const celebrate = (event: GameEvent, at: number): void => {
     float(at, event.first ? 'First to the echo!' : 'Echo found', '#ffffff');
     toast(
       event.first
-        ? 'You are the first to find the relic’s echo. +5.'
-        : 'You found the relic’s echo. +5.',
+        ? 'You reach the echo before anyone else. +5'
+        : 'You reach the echo. +5',
       3200
     );
     return;
@@ -548,7 +547,7 @@ const celebrate = (event: GameEvent, at: number): void => {
     sfx.flask();
     float(event.idx, `+${event.light} light`);
     toast(
-      `u/${event.by} left you ${event.light} light. Carry it deeper.`,
+      `You take up the lamp u/${event.by} left: +${event.light} light.`,
       3600
     );
     return;
@@ -562,14 +561,16 @@ const celebrate = (event: GameEvent, at: number): void => {
 const walkTo = async (target: number): Promise<void> => {
   if (!session || busy || target === pos) return;
   if (!session.loggedIn) {
-    toast('Log in to Reddit to explore the cave.');
+    toast('Log in to Reddit to carry a lantern.');
     return;
   }
   const full = findPath(pos, target);
   if (!full || full.length === 0) return;
   const { path } = previewWalk(full, light, trod, flasks, water, othersLamps());
   if (path.length === 0) {
-    toast('Your lantern is out. Old trails are still free to walk.');
+    toast(
+      'Your lantern is dry. Trails already lit still cost nothing to walk.'
+    );
     return;
   }
 
@@ -664,7 +665,10 @@ const leaveSign = async (phrase: number): Promise<void> => {
     renderDeeds();
     for (const event of out.events) celebrate(event, out.sign.idx);
     if (out.events.length === 0)
-      toast('Your sign stands. Others can kindle it to thank you.', 3200);
+      toast(
+        'Your sign stands. Explorers who pass can kindle it to thank you.',
+        3200
+      );
   } catch (error) {
     toast(error instanceof Error ? error.message : 'The sign would not stand.');
   }
@@ -746,7 +750,7 @@ lampBtn.addEventListener('click', async () => {
     burst(out.lamp.idx, GOLD, 20, 1);
     sfx.kindle();
     toast(
-      `Your lamp holds ${out.lamp.light} light. The next explorer here can carry it deeper.`,
+      `Your lamp burns here with ${out.lamp.light} light for whoever comes next.`,
       3800
     );
   } catch (error) {
@@ -791,10 +795,10 @@ const showShareState = (started: boolean, posted: boolean): void => {
   setText(
     'share-note',
     posted
-      ? 'Your snapshot is in the pinned share thread. It stays as posted while your progress here updates.'
+      ? "Your snapshot is posted in this post's share thread. Later steps won't change it."
       : !started
-      ? 'Take a step to start today’s snapshot.'
-      : 'You can post one snapshot today. Later steps won’t change the comment.'
+      ? "Take a step to start today's snapshot."
+      : 'You can post one snapshot a day. It shows the shape of your walk and keeps every location secret.'
   );
 };
 
@@ -817,7 +821,7 @@ const updateOpening = (): void => {
   el('result-stats').hidden = true;
   el('result-extra').hidden = true;
   setText('card-title', 'A new descent is ready');
-  setText('card-close', 'Open today’s descent');
+  setText('card-close', "Open today's descent");
   if (restoreFocus) el('card-close').focus();
 };
 
@@ -836,7 +840,7 @@ const openCurrentDescent = async (): Promise<void> => {
     else window.location.reload();
   } catch {
     if (veilEl.open && resultOpening === opening)
-      setText('tomorrow', 'Could not open today’s descent. Try again.');
+      setText('tomorrow', "Could not open today's descent. Try again.");
   } finally {
     button.disabled = false;
     if (veilEl.open && resultOpening === opening) button.focus();
@@ -852,7 +856,7 @@ const showResult = async (): Promise<void> => {
   try {
     const r = await call<ResultResponse>('/api/end', {});
     setText('card-kicker', `Day ${session.dayIdx + 1} · ${r.todayRegion}`);
-    setText('card-title', light > 0 ? 'Your progress' : 'Today’s result');
+    setText('card-title', light > 0 ? 'Your progress' : "Today's result");
     setText('st-tiles', String(r.tilesToday));
     setText(
       'st-tiles-label',
@@ -864,18 +868,18 @@ const showResult = async (): Promise<void> => {
       notes.push(
         `${r.trailWalkers} ${
           r.trailWalkers === 1 ? 'explorer' : 'explorers'
-        } walked your trails today. +2 each.`
+        } walked trails you lit today. +2 for each.`
       );
     if (r.lampCarriers.length > 0)
       notes.push(
-        `Your lamp carried u/${r.lampCarriers.join(', u/')} deeper. +5 each.`
+        `u/${r.lampCarriers.join(', u/')} took up your lamp. +5 for each.`
       );
     else if (r.canLamp)
       notes.push(
-        `Leave your ${Math.min(
+        `You can leave your ${Math.min(
           r.light,
           LAMP_MAX
-        )} light as a lamp: the lantern button by the map.`
+        )} light in a lamp with the lantern button by the map.`
       );
     trailNote.hidden = notes.length === 0;
     trailNote.textContent = notes.join(' ');
@@ -895,8 +899,8 @@ const showResult = async (): Promise<void> => {
         let label = d.label;
         if (d.id === 'relic' && !d.done) {
           label = r.relicFoundBy
-            ? `Find today’s relic (u/${r.relicFoundBy} got there first)`
-            : 'Find today’s relic (nobody has yet)';
+            ? `Find today's relic (u/${r.relicFoundBy} got there first)`
+            : "Find today's relic (still unclaimed)";
         }
         if (d.done) note.textContent = '+5';
         li.append(label, note);
@@ -922,7 +926,7 @@ const showResult = async (): Promise<void> => {
       'goal-note',
       goal.mapped >= goal.needed
         ? `Goal reached: everyone gets +${goal.light} light tomorrow.`
-        : `Today’s goal: ${goal.mapped} of ${goal.needed} tiles in ${r.todayRegion}. Reach it and everyone gets +${goal.light} light tomorrow.`
+        : `Today's goal: ${goal.mapped} of ${goal.needed} tiles in ${r.todayRegion}. Reach it and everyone gets +${goal.light} light tomorrow.`
     );
 
     const list = el('leaders');
@@ -960,7 +964,7 @@ const showResult = async (): Promise<void> => {
     showShareState(r.started, r.shared);
     joinBtn.hidden = r.joined || !r.subreddit;
     joinBtn.disabled = false;
-    joinBtn.textContent = `Join r/${r.subreddit ?? ''} for tomorrow’s region`;
+    joinBtn.textContent = `Join r/${r.subreddit ?? ''} for tomorrow's region`;
     setText(
       'card-close',
       light > 0 ? `Keep exploring (${light} light left)` : 'Back to the map'
@@ -1007,7 +1011,7 @@ joinBtn.addEventListener('click', async () => {
   try {
     await call<JoinResponse>('/api/join', {});
     joinBtn.hidden = true;
-    toast('Joined. A new region opens every day at 00:00 UTC.', 3200);
+    toast('You joined. A new region opens at 00:00 UTC every day.', 3200);
   } catch (error) {
     joinBtn.disabled = false;
     toast(error instanceof Error ? error.message : 'Could not join right now.');
@@ -1213,7 +1217,7 @@ const nextTheme = (): void => {
   themeOverride = next;
   applyTheme(next);
   shade.clear();
-  toast(`${THEMES[next].name}. Only on your screen.`, 2200);
+  toast(`${THEMES[next].name}. Only you see this change.`, 2200);
   sfx.deed();
   refreshHud();
 };
@@ -2546,7 +2550,7 @@ const draw = (frameTime: number): void => {
     // The sign beside the explorer is read out in the card instead.
     if (dist > 1.1 && dist < 3 && !busy) {
       label(
-        `“${SIGN_PHRASES[s.phrase] ?? '…'}”`,
+        `"${SIGN_PHRASES[s.phrase] ?? '...'}"`,
         cx,
         cy - u * 1.06,
         Math.min(1, (3 - dist) * 1.2),
@@ -3093,15 +3097,15 @@ const loadSession = sessionLoader(
     busy = false;
     refreshHud();
     if ((s.done && light <= 0) || spentLastLight) void showResult();
-    else if (wasRecovering) toast('Your saved position is restored.');
+    else if (wasRecovering) toast('You are back where you stopped.');
     else if (s.firstVisit && s.inscription)
       toast(
-        `Carved at the entrance: “${s.inscription.text}” u/${s.inscription.by}`,
+        `Carved at the entrance: "${s.inscription.text}" u/${s.inscription.by}`,
         5200
       );
     else if (s.firstVisit && s.loggedIn && s.community.goal.warmedToday)
       toast(
-        `Yesterday’s explorers reached their goal: +${s.community.goal.light} light today.`,
+        `Yesterday's explorers met their goal, so your lantern holds ${s.community.goal.light} more light today.`,
         3800
       );
   },
@@ -3115,8 +3119,8 @@ const loadSession = sessionLoader(
       tipEl.textContent = tipOverride;
     } else if (state === 'loading') {
       tipOverride = busy
-        ? 'Checking your saved position…'
-        : 'Opening the cave…';
+        ? 'Checking your saved position...'
+        : 'Opening the cave...';
       tipEl.textContent = tipOverride;
     }
   }

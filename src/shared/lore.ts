@@ -57,10 +57,10 @@ export type DeedId = 'relic' | 'tiles' | 'flask' | 'depth' | 'sign';
 export const DEED_TILES = 20;
 
 export const DEED_LABELS: Record<DeedId, string> = {
-  relic: 'Find today’s relic',
+  relic: "Find today's relic",
   tiles: `Light ${DEED_TILES} new tiles`,
   flask: 'Pick up an oil flask',
-  depth: 'Reach the bottom of today’s region',
+  depth: "Reach the bottom of today's region",
   sign: 'Leave a sign for others',
 };
 

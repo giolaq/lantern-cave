@@ -268,13 +268,13 @@ api.post('/share', async (c) => {
     const todayId = await dailyPostId(redis, now);
     if (!todayId)
       return c.json(
-        fail('Today’s post is being prepared. Try sharing again shortly.'),
+        fail("Today's post is being prepared. Try sharing again shortly."),
         503
       );
     if (shortPostId(todayId) !== shortPostId(context.postId))
       return c.json(
         fail(
-          'Today has a new post. Reopen this post and choose “Open today’s post” to share there.'
+          'Today has a new post. Reopen this post and choose "Open today\'s post" to share there.'
         ),
         400
       );
