@@ -2,6 +2,7 @@ import type {
   ErrorResponse,
   GameEvent,
   Hint,
+  JoinResponse,
   KindleResponse,
   LampResponse,
   LampView,
@@ -73,6 +74,7 @@ const kindleBtn = el<HTMLButtonElement>('kindle-btn');
 const nextSignBtn = el<HTMLButtonElement>('next-sign');
 const signSheetEl = el<HTMLDialogElement>('sign-sheet');
 const shareBtn = el<HTMLButtonElement>('share-btn');
+const joinBtn = el<HTMLButtonElement>('join-btn');
 const helpEl = el<HTMLDialogElement>('help');
 const helpClose = el<HTMLButtonElement>('help-close');
 
@@ -789,7 +791,7 @@ const showShareState = (started: boolean, posted: boolean): void => {
   setText(
     'share-note',
     posted
-      ? 'Your snapshot is in the comments. It stays as posted while your progress here updates.'
+      ? 'Your snapshot is in the pinned share thread. It stays as posted while your progress here updates.'
       : !started
       ? 'Take a step to start today’s snapshot.'
       : 'You can post one snapshot today. Later steps won’t change the comment.'
@@ -956,6 +958,9 @@ const showResult = async (): Promise<void> => {
       .map((line) => escapeHtml(line).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>'))
       .join('<br>');
     showShareState(r.started, r.shared);
+    joinBtn.hidden = r.joined || !r.subreddit;
+    joinBtn.disabled = false;
+    joinBtn.textContent = `Join r/${r.subreddit ?? ''} for tomorrow’s region`;
     setText(
       'card-close',
       light > 0 ? `Keep exploring (${light} light left)` : 'Back to the map'
@@ -994,6 +999,18 @@ shareBtn.addEventListener('click', async () => {
     toast(
       error instanceof Error ? error.message : 'Could not post your result.'
     );
+  }
+});
+
+joinBtn.addEventListener('click', async () => {
+  joinBtn.disabled = true;
+  try {
+    await call<JoinResponse>('/api/join', {});
+    joinBtn.hidden = true;
+    toast('Joined. A new region opens every day at 00:00 UTC.', 3200);
+  } catch (error) {
+    joinBtn.disabled = false;
+    toast(error instanceof Error ? error.message : 'Could not join right now.');
   }
 });
 

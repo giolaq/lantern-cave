@@ -16,7 +16,7 @@ A daily game for Reddit, built on Devvit Web. Everyone in the subreddit explores
 10. **A shared daily goal.** If the subreddit walks 40% of today's region, everyone's lantern holds +10 light tomorrow. The splash and the result card show the progress.
 11. Other explorers show up on the map as their Snoovatars, standing where they were last active today. Walking someone's trail tells you whose it is.
 12. When your light runs low, the tip under the map names the best thing you can still reach: the relic, a lamp, a flask or the deepest row.
-13. Tap **View progress** while you still have light, or **See today’s result** when it runs out. The card shows your tiles, who walked your trails, the community’s map and goal, and the next opening. Expand the details for deeds, streaks and ranks. Once you’ve walked, you can post one snapshot to the day’s comments. The card keeps locations secret; the 🧭 line is the shape of your day (🟨 dark, ⬛ free trail, 🛢️ flask, 💎 relic, ✨ echo, 🕯️ lamp), in order:
+13. Tap **View progress** while you still have light, or **See today’s result** when it runs out. The card shows your tiles, who walked your trails, the community’s map and goal, and the next opening. Expand the details for deeds, streaks and ranks. Once you’ve walked, you can post one snapshot as a reply in the post's pinned share thread, which keeps the top-level comments for conversation. The card also offers to join the subreddit, so tomorrow's region shows up in your feed. The card keeps locations secret; the 🧭 line is the shape of your day (🟨 dark, ⬛ free trail, 🛢️ flask, 💎 relic, ✨ echo, 🕯️ lamp), in order:
 
     ```
     🏮 Lantern · Day 3 · The Flooded Gallery
@@ -139,6 +139,7 @@ The lifetime hash `life:{userId}` tracks lit tiles and whether the explorer has 
 | `d:{day}:inscription`    | hash       | text and author of the comment carved at that day's entrance      |
 | `posts`                  | hash       | UTC day number → confirmed daily post ID                          |
 | `wipe-armed`             | hash       | moderator id → when they first chose the week wipe                |
+| `share-threads`          | hash       | post ID → the app's pinned comment that collects shared results   |
 | `recaps`                 | hash       | week → final recap ID, or week:day → active map ID                |
 | `post-claims`            | hash       | posts:day or recaps:field → timestamp and unique submission token |
 

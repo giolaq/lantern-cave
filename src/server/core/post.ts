@@ -1,6 +1,7 @@
 import { context, reddit, redis } from '@devvit/web/server';
 import { caveDate } from '../../shared/cave.ts';
 import { postTitle, recapTitle } from './game.ts';
+import { THREAD_TEXT, shareThreadFor } from './share-thread.ts';
 
 const CLAIMS = 'post-claims';
 const RECENT_POST_LIMIT = 25;
@@ -104,6 +105,34 @@ export const ensureDailyPost = async (): Promise<{
   return postOnce('posts', String(caveDate(now).dayNum), title, (claim) =>
     reddit.submitCustomPost({ title, postData: { lanternPostClaim: claim } })
   );
+};
+
+const isPostId = (id: string): id is `t3_${string}` => id.startsWith('t3_');
+const isCommentId = (id: string): id is `t1_${string}` => id.startsWith('t1_');
+
+/**
+ * The app's pinned comment on a daily post, created once. Shared results are
+ * posted as replies to it, as Reddit asks for automated comments. Returns null
+ * while another request is still creating it.
+ */
+export const pinShareThread = async (
+  postId: string
+): Promise<`t1_${string}` | null> => {
+  if (!isPostId(postId)) return null;
+  const id = await shareThreadFor(redis, postId, async () => {
+    const comment = await reddit.submitComment({
+      id: postId,
+      text: THREAD_TEXT,
+    });
+    try {
+      await comment.distinguish(true);
+    } catch (error) {
+      // Still a usable thread without the pin; the app may lack moderator rights.
+      console.warn('share thread not pinned', error);
+    }
+    return comment.id;
+  });
+  return id && isCommentId(id) ? id : null;
 };
 
 /** One final recap per expedition, or one active map per day during the week. */

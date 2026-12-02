@@ -180,6 +180,10 @@ export type RefillResponse = {
   maxLight: number;
 };
 
+export type JoinResponse = {
+  type: 'join';
+};
+
 export type ShareResponse = {
   type: 'share';
   text: string;
@@ -224,6 +228,10 @@ export type ResultResponse = {
   started: boolean;
   /** True once today's result has been posted as a comment. */
   shared: boolean;
+  /** True once the player joined the subreddit from the game. */
+  joined: boolean;
+  /** The subreddit the game runs in, for the Join button. Null outside Reddit. */
+  subreddit: string | null;
   /** The shape of today's walk as emoji, without positions. Empty before the first step. */
   route: string;
   /** The snapshot of current progress available to share. */

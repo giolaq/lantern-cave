@@ -1,9 +1,11 @@
 import { Hono } from 'hono';
 import { dailyPostId, shortPostId, todayPostLink } from '../core/post-link.ts';
+import { pinShareThread } from '../core/post.ts';
 import { caveDate } from '../../shared/cave.ts';
 import { context, reddit, redis } from '@devvit/web/server';
 import type {
   ErrorResponse,
+  JoinResponse,
   KindleRequest,
   ShareResponse,
   SignRequest,
@@ -21,6 +23,7 @@ import {
   getSummary,
   kindleSign,
   leaveLamp,
+  markJoined,
   placeSign,
   refillLight,
   releaseShare,
@@ -150,7 +153,7 @@ api.post('/end', async (c) => {
       Date.now()
     );
     await wearRank(player.id, player.name, result.title.title);
-    return c.json(result);
+    return c.json({ ...result, subreddit: context.subredditName ?? null });
   } catch (error) {
     console.error('end failed', error);
     return c.json(fail('Could not load your result. Try again.'), 500);
@@ -222,6 +225,20 @@ api.post('/kindle', async (c) => {
   }
 });
 
+api.post('/join', async (c) => {
+  try {
+    const player = await currentPlayer();
+    if (!player.id)
+      return c.json(fail('Log in to Reddit to join the subreddit.'), 401);
+    await reddit.subscribeToCurrentSubreddit();
+    await markJoined(redis, player.id);
+    return c.json<JoinResponse>({ type: 'join' });
+  } catch (error) {
+    console.error('join failed', error);
+    return c.json(fail('Could not join right now. Try again.'), 500);
+  }
+});
+
 api.post('/lamp', async (c) => {
   try {
     const player = await currentPlayer();
@@ -261,14 +278,22 @@ api.post('/share', async (c) => {
         ),
         400
       );
+    const thread = await pinShareThread(context.postId);
+    if (!thread)
+      return c.json(
+        fail('Getting the share thread ready. Try again in a moment.'),
+        503
+      );
     const text = await claimShare(redis, who, now);
     try {
       const comment = await reddit.submitComment({
-        id: context.postId,
+        id: thread,
         text,
         runAs: 'USER',
       });
-      console.log(`share posted ${comment.id} on ${context.postId}`);
+      console.log(
+        `share posted ${comment.id} under ${thread} on ${context.postId}`
+      );
     } catch (error) {
       await releaseShare(redis, who, now);
       throw error;

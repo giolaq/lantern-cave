@@ -1083,6 +1083,7 @@ export const getResult = async (
     lifeTiles,
     trailWalkers,
     carriers,
+    joined,
   ] = await Promise.all([
     store.zScore(leadersKey, player.id),
     store.zRank(leadersKey, player.id),
@@ -1095,6 +1096,7 @@ export const getResult = async (
     store.hGet(keys.life(player.id), 'tiles'),
     store.hLen(keys.trailWalkers(date.dayNum, player.id)),
     lampCarriers(store, date.week, player.id),
+    store.hGet(keys.life(player.id), 'joined'),
   ]);
   const leaderNames = top.map((m) => names[m.member] ?? 'someone');
   const leaderAvatars = await avatarsOf(store, leaderNames);
@@ -1133,6 +1135,8 @@ export const getResult = async (
     title: rankFor(Number(lifeTiles ?? 0)),
     started: s.started,
     shared: s.shared,
+    joined: joined === '1',
+    subreddit: null,
     route: routeCard(s.log),
   };
   return { ...result, shareText: shareText(result, date.dayIdx) };
@@ -1209,6 +1213,11 @@ export const releaseShare = async (
 ): Promise<void> => {
   const date = caveDate(nowMs);
   await store.hSet(keys.player(date.dayNum, player.id), { shared: '0' });
+};
+
+/** Remembers that the player joined the subreddit from the game, so the button goes away. */
+export const markJoined = async (store: Store, id: string): Promise<void> => {
+  await store.hSet(keys.life(id), { joined: '1' });
 };
 
 /** True the first time a player holds a rank, so their flair is only written when it changes. */

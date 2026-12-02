@@ -5,6 +5,7 @@ import { caveDate } from '../../shared/cave.ts';
 import {
   ensureDailyPost,
   ensureRecapPost,
+  pinShareThread,
   PostClaimPending,
 } from '../core/post.ts';
 import { dailyPostId, postPermalink } from '../core/post-link.ts';
@@ -12,6 +13,15 @@ import { carveInscription, pickInscription } from '../core/inscription.ts';
 import { confirmWipe, wipeWeek } from '../core/wipe.ts';
 
 const DAY_MS = 86_400_000;
+
+/** Pins the share thread as soon as a daily post exists. Sharing creates it later if this fails. */
+const pinThread = async (postId: string): Promise<void> => {
+  try {
+    await pinShareThread(postId);
+  } catch (error) {
+    console.error('share thread failed', error);
+  }
+};
 
 const isPostId = (id: string): id is `t3_${string}` => id.startsWith('t3_');
 
@@ -38,6 +48,7 @@ export const internal = new Hono();
 internal.post('/menu/post-create', async (c) => {
   try {
     const post = await ensureDailyPost();
+    await pinThread(post.id);
     return c.json<UiResponse>({
       navigateTo: postPermalink(context.subredditName, post.id),
     });
@@ -95,6 +106,7 @@ internal.post('/menu/wipe-week', async (c) => {
 internal.post('/triggers/on-app-install', async (c) => {
   try {
     const post = await ensureDailyPost();
+    await pinThread(post.id);
     return c.json<TriggerResponse>({
       status: 'success',
       message: `Post ${post.id} ready`,
@@ -126,6 +138,7 @@ internal.post('/scheduler/daily-post', async (c) => {
   await carveYesterday(Date.now());
   try {
     const post = await ensureDailyPost();
+    await pinThread(post.id);
     return c.json({ status: 'ok', postId: post.id, created: post.created });
   } catch (error) {
     console.error('daily post failed', error);
