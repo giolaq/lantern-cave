@@ -8,6 +8,7 @@ import { createMemoryStore } from '../src/server/core/store.ts';
 const context = { subredditName: 'demo', userId: 't2_fixture' };
 const posts = [];
 const comments = [];
+const pinned = new Set();
 const redis = createMemoryStore();
 const reddit = {
   getCurrentUsername: async () => 'fixture',
@@ -18,7 +19,11 @@ const reddit = {
     posts.push(post);
     return post;
   },
-  submitComment: async (comment) => comments.push(comment),
+  submitComment: async (options) => {
+    const id = 't1_' + (comments.length + 1).toString(36);
+    comments.push({ ...options, commentId: id });
+    return { id, distinguish: async (sticky) => sticky && pinned.add(id) };
+  },
 };
 mock.module('@devvit/web/server', { namedExports: { context, redis, reddit } });
 const { internal } = await import('../src/server/routes/internal.ts');
@@ -78,9 +83,16 @@ for (const day of [20, 21, 23]) {
   assert.equal((await request(api, '/summary')).todayUrl, null);
   await request(api, '/share', {});
   await request(api, '/share', {}, 400);
-  assert.equal(comments.at(-1).id, current);
+  // The app pinned one share thread on the post; the snapshot is a reply to it.
+  const thread = comments.find((c) => !c.runAs && c.id === current);
+  assert.ok(thread && pinned.has(thread.commentId));
+  assert.equal(comments.at(-1).id, thread.commentId);
+  assert.equal(comments.at(-1).runAs, 'USER');
 }
-assert.equal(comments.length, 3);
+// One pinned thread per daily post, one reply per share.
+assert.equal(comments.filter((c) => !c.runAs).length, 3);
+assert.equal(comments.filter((c) => c.runAs === 'USER').length, 3);
+assert.equal(pinned.size, 3);
 assert.equal(posts.length, 4);
 context.postData = posts.find((post) => post.entry === 'recap').postData;
 const recap = await request(api, '/recap');
