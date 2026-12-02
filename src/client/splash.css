@@ -11,6 +11,10 @@
   box-sizing: border-box;
 }
 
+[hidden] {
+  display: none !important;
+}
+
 html,
 body {
   margin: 0;
@@ -28,7 +32,7 @@ body {
   display: flex;
   flex-direction: column;
   align-items: center;
-  justify-content: center;
+  justify-content: safe center;
   min-height: 100%;
   padding: 22px;
   text-align: center;
@@ -212,6 +216,63 @@ body {
   letter-spacing: 0.04em;
 }
 
+/* Today's lit paths, drawn where the cave mouth would be. */
+.trail {
+  margin: 0 0 10px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+}
+
+.trail canvas {
+  display: block;
+  border-radius: 6px;
+  background: radial-gradient(ellipse at 50% 50%, #1b1810, transparent 75%);
+}
+
+.trail figcaption {
+  font-size: 11px;
+  color: var(--ink-dim);
+  letter-spacing: 0.04em;
+}
+
+/* New players get the idea and three rules before the numbers. */
+[data-mode='new'] .title {
+  font-size: 30px;
+  max-width: 340px;
+  text-wrap: balance;
+}
+
+.rules {
+  list-style: none;
+  margin: 4px 0 14px;
+  padding: 0;
+  max-width: 330px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  text-align: left;
+  font-size: 14px;
+  line-height: 1.35;
+}
+
+.rules li {
+  display: grid;
+  grid-template-columns: 24px 1fr;
+  align-items: start;
+}
+
+.rules .icon {
+  font-size: 15px;
+  line-height: 1.3;
+}
+
+.goal {
+  margin-top: 4px;
+  color: var(--warm);
+}
+
 /* Today's theme tints the post card: green for the forest, neon violet for the city. */
 [data-theme='forest'] .splash {
   --stone: #56715e;
@@ -242,6 +303,42 @@ body {
     font-size: 32px;
   }
 
+  [data-mode='new'] .title {
+    font-size: 24px;
+  }
+
+  .trail {
+    margin-bottom: 4px;
+  }
+
+  .trail canvas {
+    width: 72px !important;
+    height: 60px !important;
+  }
+
+  .trail figcaption,
+  .goal {
+    display: none;
+  }
+
+  .kicker {
+    font-size: 11px;
+  }
+
+  .rules {
+    font-size: 12px;
+    gap: 1px;
+    margin: 2px 0 6px;
+  }
+
+  .mapped {
+    margin-bottom: 8px;
+  }
+
+  .enter {
+    min-height: 40px;
+  }
+
   .blurb,
   .mapped {
     margin-bottom: 8px;
@@ -249,6 +346,71 @@ body {
 
   .you {
     margin-top: 6px;
+  }
+}
+
+/* Narrow phones: a smaller map and title so the button stays on screen. */
+@media (max-width: 360px) {
+  .splash {
+    padding: 14px;
+  }
+
+  .trail canvas {
+    width: 96px !important;
+    height: 80px !important;
+  }
+
+  .trail figcaption {
+    display: none;
+  }
+
+  [data-mode='new'] .title {
+    font-size: 24px;
+  }
+
+  .rules {
+    font-size: 13px;
+    gap: 3px;
+    margin-bottom: 10px;
+  }
+
+  .mapped {
+    margin-bottom: 12px;
+  }
+}
+
+/* Compact feed cards: the rules shrink to one line. */
+.rules-short {
+  display: none;
+  margin: 0 0 8px;
+  font-size: 12px;
+  color: var(--ink);
+}
+
+@media (max-height: 360px) {
+  .rules {
+    display: none;
+  }
+
+  .rules-short:not([hidden]) {
+    display: block;
+  }
+
+  .entrance {
+    height: 36px;
+  }
+
+  .trail canvas {
+    width: 60px !important;
+    height: 50px !important;
+  }
+
+  [data-mode='new'] .title {
+    font-size: 20px;
+  }
+
+  .you {
+    display: none;
   }
 }
 

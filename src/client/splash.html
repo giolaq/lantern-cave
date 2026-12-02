@@ -10,19 +10,41 @@
     <title>Lantern</title>
   </head>
   <body>
-    <main class="splash">
-      <div class="entrance" aria-hidden="true">
+    <main class="splash" id="splash">
+      <div class="entrance" id="entrance" aria-hidden="true">
         <span class="lantern"><span class="flame"></span></span>
       </div>
+      <figure class="trail" id="trail-figure" hidden>
+        <canvas id="trail" aria-label="Today's lit paths, as a map"></canvas>
+        <figcaption id="trail-caption">Today's lit paths</figcaption>
+      </figure>
       <div class="kicker" id="kicker">A cave we map together</div>
       <h1 class="title" id="title">Lantern</h1>
       <p class="blurb" id="blurb">&nbsp;</p>
+      <ul class="rules" id="rules" hidden>
+        <li>
+          <span class="icon" aria-hidden="true">🏮</span>Each new tile you light
+          costs 1 light.
+        </li>
+        <li>
+          <span class="icon" aria-hidden="true">👣</span>Paths others lit are
+          free, and you score when people walk yours.
+        </li>
+        <li>
+          <span class="icon" aria-hidden="true">💎</span>Find today's relic
+          before your light runs out.
+        </li>
+      </ul>
+      <p class="rules-short" id="rules-short" hidden>
+        New tiles cost light. Paths others lit are free.
+      </p>
       <div class="mapped">
         <div class="mapped-row">
-          <span>Cave mapped</span><span id="pct">&nbsp;</span>
+          <span>Mapped together</span><span id="pct">&nbsp;</span>
         </div>
         <div class="bar"><div class="fill" id="fill"></div></div>
         <div class="sub" id="sub">&nbsp;</div>
+        <div class="sub goal" id="goal">&nbsp;</div>
       </div>
       <button class="enter" id="enter" type="button">Enter the cave</button>
       <div class="you" id="you">&nbsp;</div>

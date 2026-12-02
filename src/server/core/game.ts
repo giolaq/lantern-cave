@@ -1265,6 +1265,7 @@ export const getSummary = async (
     lifeTiles,
     signKindles,
     inscription,
+    trodRaw,
   ] = await Promise.all([
     communityFor(store, cave, date),
     streakFor(store, date, player.id),
@@ -1275,7 +1276,13 @@ export const getSummary = async (
       : Promise.resolve(undefined),
     signKindlesFor(store, date.week, player.id),
     inscriptionFor(store, date.dayNum),
+    store.hGetAll(keys.trod(date.week)),
   ]);
+  const top = date.dayIdx * REGION_H;
+  const trail: [number, number][] = Object.keys(trodRaw)
+    .map(Number)
+    .filter((i) => regionOf(i) === date.dayIdx)
+    .map((i) => [idxX(i), idxY(i) - top]);
   return {
     type: 'summary',
     todayUrl: null,
@@ -1293,6 +1300,8 @@ export const getSummary = async (
     signKindles,
     theme,
     inscription,
+    newcomer: !player.id || (Number(lifeTiles ?? 0) === 0 && !s.started),
+    trail,
   };
 };
 

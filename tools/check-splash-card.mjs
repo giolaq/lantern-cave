@@ -21,14 +21,16 @@ export async function checkSplashCard(readDOM) {
           const { left, right, top, bottom } = element.getBoundingClientRect();
           return left >= 0 && right <= width && top >= 0 && bottom <= height;
         };
-        const art = page.querySelector('.entrance');
+        // Today's map takes the place of the cave mouth once anyone has lit a tile.
+        const trail = page.querySelector('#trail-figure');
+        const art = trail && !trail.hidden ? trail.querySelector('canvas') : page.querySelector('.entrance');
         const style = node => frame.contentWindow.getComputedStyle(node);
         const enter = page.querySelector('#enter');
         const { x, y, width: w, height: h } = enter.getBoundingClientRect();
         document.body.dataset.splashCheck = [
-          ['.entrance', '#title', '.mapped', '#enter'].every(s => visible(page.querySelector(s))),
+          [art, ...['#title', '.mapped', '#enter'].map(s => page.querySelector(s))].every(visible),
           page.documentElement.scrollWidth === width,
-          art.getAttribute('aria-hidden') === 'true' && style(art).pointerEvents === 'none',
+          (art.tagName === 'CANVAS' || (art.getAttribute('aria-hidden') === 'true' && style(art).pointerEvents === 'none')),
           style(page.querySelector('.flame')).animationName === 'none',
           page.elementFromPoint(x + w / 2, y + h / 2) === enter,
         ].every(Boolean);

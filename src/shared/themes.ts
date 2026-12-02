@@ -10,6 +10,8 @@ export type ThemeInfo = {
   name: string;
   /** One line under the title, e.g. on the post card. */
   tagline: string;
+  /** What the explorers are mapping, for buttons and headlines: cave, forest or city. */
+  place: string;
   regions: readonly RegionInfo[];
 };
 
@@ -18,12 +20,14 @@ export const THEMES: Record<ThemeId, ThemeInfo> = {
     id: 'cave',
     name: 'The Cave',
     tagline: 'A cave we map together',
+    place: 'cave',
     regions: REGIONS,
   },
   forest: {
     id: 'forest',
     name: 'The Night Forest',
     tagline: 'A forest we map together',
+    place: 'forest',
     regions: [
       {
         name: 'Forest Edge',
@@ -66,6 +70,7 @@ export const THEMES: Record<ThemeId, ThemeInfo> = {
     id: 'neon',
     name: 'The Undercity',
     tagline: 'A city we map together',
+    place: 'city',
     regions: [
       { name: 'Gate Zero', blurb: 'The street ends here.', accent: '#39e6ff' },
       {

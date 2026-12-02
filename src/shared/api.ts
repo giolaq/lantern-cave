@@ -258,6 +258,10 @@ export type SummaryResponse = {
   signKindles: number;
   theme: ThemeId;
   inscription: Inscription | null;
+  /** True for someone who has never lit a tile, or is logged out: the splash explains the game. */
+  newcomer: boolean;
+  /** Lit tiles of today's region as [x, y] inside the region, for the map preview. Never unlit floor. */
+  trail: [number, number][];
 };
 
 export type RecapRegion = {
