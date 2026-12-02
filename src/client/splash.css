@@ -379,6 +379,41 @@ body {
   }
 }
 
+/* Compact feed cards: the rules shrink to one line. */
+.rules-short {
+  display: none;
+  margin: 0 0 8px;
+  font-size: 12px;
+  color: var(--ink);
+}
+
+@media (max-height: 360px) {
+  .rules {
+    display: none;
+  }
+
+  .rules-short:not([hidden]) {
+    display: block;
+  }
+
+  .entrance {
+    height: 36px;
+  }
+
+  .trail canvas {
+    width: 60px !important;
+    height: 50px !important;
+  }
+
+  [data-mode='new'] .title {
+    font-size: 20px;
+  }
+
+  .you {
+    display: none;
+  }
+}
+
 @keyframes breathe {
   0%,
   100% {

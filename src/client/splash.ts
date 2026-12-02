@@ -58,6 +58,7 @@ const load = async (): Promise<void> => {
       el('title').textContent = `Light up a dark ${theme.place}, together`;
       el('blurb').hidden = true;
       el('rules').hidden = false;
+      el('rules-short').hidden = false;
     } else {
       el('kicker').textContent = `Lantern · Day ${
         s.dayIdx + 1
