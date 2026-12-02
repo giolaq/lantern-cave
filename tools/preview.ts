@@ -28,6 +28,7 @@ import {
   getSummary,
   kindleSign,
   leaveLamp,
+  markJoined,
   placeSign,
   refillLight,
   rememberAvatar,
@@ -212,6 +213,7 @@ const server = createServer(async (req, res) => {
         '/api/sign',
         '/api/kindle',
         '/api/lamp',
+        '/api/join',
         '/api/share',
         '/api/refill',
       ].includes(url.pathname)
@@ -275,7 +277,15 @@ const server = createServer(async (req, res) => {
         return send(200, { type: 'share', text });
       }
       if (url.pathname === '/api/end')
-        return send(200, await getResult(store, who, Date.now()));
+        return send(200, {
+          ...(await getResult(store, who, Date.now())),
+          subreddit: 'lantern_preview',
+        });
+      if (url.pathname === '/api/join') {
+        await markJoined(store, who.id);
+        console.log(`[preview] u/${who.name} joined the subreddit`);
+        return send(200, { type: 'join' });
+      }
       return send(
         200,
         await takeSteps(store, who, body.path ?? [], Date.now())
