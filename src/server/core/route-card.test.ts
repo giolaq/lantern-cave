@@ -1,8 +1,11 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { caveDate, isAdjacent, regionOf } from '../../shared/cave.ts';
-import { caveOf, getResult, routeCard, takeSteps } from './game.ts';
+import { caveOf, getResult, routeCard, takeSteps, shadeRules } from './game.ts';
 import { createMemoryStore } from './store.ts';
+
+// These tests check other rules; shade hits are tested in shades.test.ts.
+shadeRules.enabled = false;
 
 const MONDAY = Date.UTC(2026, 10, 9, 12);
 const ada = { id: 't2_ada', name: 'ada' };

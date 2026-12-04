@@ -18,8 +18,12 @@ import {
   keys,
   refillLight,
   takeSteps,
+  shadeRules,
 } from './game.ts';
 import { type Store, createMemoryStore } from './store.ts';
+
+// These tests check other rules; shade hits are tested in shades.test.ts.
+shadeRules.enabled = false;
 
 const MONDAY = Date.UTC(2026, 10, 9, 12);
 const ada = { id: 't2_ada', name: 'ada' };

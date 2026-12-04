@@ -11,9 +11,13 @@ import {
   leaveLamp,
   placeSign,
   takeSteps,
+  shadeRules,
 } from './game.ts';
 import { createMemoryStore } from './store.ts';
 import { WIPE_CONFIRM_MS, confirmWipe, wipeWeek } from './wipe.ts';
+
+// These tests check other rules; shade hits are tested in shades.test.ts.
+shadeRules.enabled = false;
 
 const DAY = 86_400_000;
 const MONDAY = Date.UTC(2026, 10, 9, 12);

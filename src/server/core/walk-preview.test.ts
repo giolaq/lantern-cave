@@ -2,8 +2,11 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { caveDate, CAVE_W, isAdjacent, regionOf } from '../../shared/cave.ts';
 import { previewWalk } from '../../shared/walk.ts';
-import { caveOf, getSession, keys, takeSteps } from './game.ts';
+import { caveOf, getSession, keys, takeSteps, shadeRules } from './game.ts';
 import { createMemoryStore } from './store.ts';
+
+// These tests check other rules; shade hits are tested in shades.test.ts.
+shadeRules.enabled = false;
 
 const now = Date.UTC(2026, 10, 16, 12);
 const { week, dayNum } = caveDate(now);

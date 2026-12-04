@@ -9,14 +9,15 @@ A daily game for Reddit, built on Devvit Web. Everyone in the subreddit explores
 3. **Light only burns in the dark.** Stepping on a tile nobody has walked costs 1 light, and **deep water** (blue tiles) costs 2 while it is dark. Walking trails that you or anyone else already lit is free.
 4. The lantern flame leans toward today's **relic**. Reaching it gives score, and the first explorer to reach it in each six-hour UTC watch (night, dawn, day, dusk) gets a +10 bonus, so every time zone has a race. Once anyone finds the relic, a smaller silver **echo** wakes somewhere else in the region; after you reach the relic, your flame turns to the echo.
 5. Oil flasks give +5 light, once per explorer.
-6. Each day has three **deeds**: find the relic, plus two that rotate (light 20 tiles, pick up a flask, reach the bottom of the region, leave a sign). The diamonds under the region name track them.
-7. **Your trails pay you back.** When another explorer walks a tile you lit first, you get +2, once per walker per day.
-8. **Leave a lamp.** Once a day you can leave your remaining light, up to 15, in a lamp on your tile (the lantern button by the map, tapped twice). The next explorer who steps on it picks the light up and carries it deeper; you get +5. Lamps stay on the map for the rest of the week.
-9. Leave one **sign** a day from a fixed list of phrases ("Relic this way", "Dead end"...). Other explorers can **kindle** it: they get +1 light, you get score.
-10. **A shared daily goal.** If the subreddit walks 40% of today's region, everyone's lantern holds +10 light tomorrow. The splash and the result card show the progress.
-11. Other explorers show up on the map as their Snoovatars, standing where they were last active today. Walking someone's trail tells you whose it is.
-12. When your light runs low, the tip under the map names the best thing you can still reach: the relic, a lamp, a flask or the deepest row.
-13. Tap **View progress** while you still have light, or **See today’s result** when it runs out. The card shows your tiles, who walked your trails, the community’s map and goal, and the next opening. Expand the details for deeds, streaks and ranks. Once you’ve walked, you can post one snapshot as a reply in the post's pinned share thread, which keeps the top-level comments for conversation. The card also offers to join the subreddit, so tomorrow's region shows up in your feed. The card keeps locations secret; the 🧭 line is the shape of your day (🟨 dark, ⬛ free trail, 🛢️ flask, 💎 relic, ✨ echo, 🕯️ lamp), in order:
+6. **Shades** wander each region on fixed routes, away from the first few steps past the entrance. A shade that touches you while you walk drains 5 light and stops your walk; standing still is safe, and after a hit you have 3 seconds before another can touch you. They move on the server's clock, so the shade you see is the one the server checks.
+7. Each day has three **deeds**: find the relic, plus two that rotate (light 20 tiles, pick up a flask, reach the bottom of the region, leave a sign). The diamonds under the region name track them.
+8. **Your trails pay you back.** When another explorer walks a tile you lit first, you get +2, once per walker per day.
+9. **Leave a lamp.** Once a day you can leave your remaining light, up to 15, in a lamp on your tile (the lantern button by the map, tapped twice). The next explorer who steps on it picks the light up and carries it deeper; you get +5. Lamps stay on the map for the rest of the week.
+10. Leave one **sign** a day from a fixed list of phrases ("Relic this way", "Dead end"...). Other explorers can **kindle** it: they get +1 light, you get score.
+11. **A shared daily goal.** If the subreddit walks 40% of today's region, everyone's lantern holds +10 light tomorrow. The splash and the result card show the progress.
+12. Other explorers show up on the map as their Snoovatars, standing where they were last active today. Walking someone's trail tells you whose it is.
+13. When your light runs low, the tip under the map names the best thing you can still reach: the relic, a lamp, a flask or the deepest row.
+14. Tap **View progress** while you still have light, or **See today’s result** when it runs out. The card shows your tiles, who walked your trails, the community’s map and goal, and the next opening. Expand the details for deeds, streaks and ranks. Once you’ve walked, you can post one snapshot as a reply in the post's pinned share thread, which keeps the top-level comments for conversation. The card also offers to join the subreddit, so tomorrow's region shows up in your feed. The card keeps locations secret; the 🧭 line is the shape of your day (🟨 dark, ⬛ free trail, 🛢️ flask, 💎 relic, ✨ echo, 🕯️ lamp), in order:
 
     ```
     🏮 Lantern · Day 3 · The Flooded Gallery
@@ -26,8 +27,8 @@ A daily game for Reddit, built on Devvit Web. Everyone in the subreddit explores
     🔥 5-day streak · 🤝 3 explorers walked my trail · 🕯️ My lamp carried u/bo · Torchbearer · 🗺️ 42% mapped together
     ```
 
-14. **Comments become part of the cave.** Each day, the top comment on yesterday's post (not a result card, and not one a moderator removed) is carved at today's entrance, on the splash and as you enter.
-15. On Monday, when a new cave opens, the old one gets a **map post**: the whole week's shared map lighting up region by region, who found each relic, the top explorers and the most-kindled sign. Moderators can also post **the map so far** at any time from the subreddit menu; it never shows where today's relic is.
+15. **Comments become part of the cave.** Each day, the top comment on yesterday's post (not a result card, and not one a moderator removed) is carved at today's entrance, on the splash and as you enter.
+16. On Monday, when a new cave opens, the old one gets a **map post**: the whole week's shared map lighting up region by region, who found each relic, the top explorers and the most-kindled sign. Moderators can also post **the map so far** at any time from the subreddit menu; it never shows where today's relic is.
 
 Lifetime tiles earn rank titles (Wanderer, Torchbearer, Pathfinder, Cartographer, Deepwalker, Lamplighter), shown as your user flair in the subreddit.
 
@@ -35,7 +36,7 @@ A new region of the cave opens every day at 00:00 UTC. A new cave starts every M
 
 ## What is in this build
 
-- A shared cave per week, seven regions, generated from a secret seed that stays on the server. Deep water and echo relics are laid over each cave from the same seed.
+- A shared cave per week, seven regions, generated from a secret seed that stays on the server. Each relic is the farthest walk from its entrance among tiles at least 12 tiles away in a straight line. Deep water, echo relics and shades are laid over each cave from the same seed.
 - Server-validated movement: the client only ever receives tiles that have been revealed.
 - Daily light (30, or 60 when fewer than 10 people explored the day before), +10 the day after the community goal is met.
 - Relics with a first-finder bonus per six-hour watch, echo relics, oil flasks, lamps, a weekly leaderboard and daily streaks.

@@ -2,6 +2,8 @@ import { WATER_COST } from './cave.ts';
 
 export const FLASK_LIGHT = 5;
 export const MAX_PATH = 400;
+/** How long the explorer takes to cross one tile. Shades are checked on this clock. */
+export const STEP_MS = 105;
 
 /**
  * Where the explorer is drawn partway through a walk: between which two tiles,

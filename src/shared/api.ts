@@ -49,7 +49,9 @@ export type GameEvent =
     }
   | { type: 'deed'; id: DeedId; score: number }
   | { type: 'echo'; region: number; first: boolean }
-  | { type: 'lamp'; idx: number; light: number; by: string };
+  | { type: 'lamp'; idx: number; light: number; by: string }
+  /** A shade touched the explorer on the way to `idx`, draining `light`. */
+  | { type: 'shade'; idx: number; light: number };
 
 /** A sign left on the map by an explorer, with a phrase from SIGN_PHRASES. */
 export type SignView = {
@@ -118,6 +120,10 @@ export type SessionResponse = {
   lamps: LampView[];
   /** False once today's lamp has been left. */
   canLamp: boolean;
+  /** Shades in the open regions. Their position at any moment comes from shadeTileAt. */
+  shades: { route: number[]; offset: number }[];
+  /** The server's clock when this was sent, so shades move in step with it. */
+  serverNow: number;
   others: OtherView[];
   deeds: DeedView[];
   /** False once today's sign has been placed. */

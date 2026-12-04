@@ -44,8 +44,12 @@ import {
   refillLight,
   rememberAvatar,
   takeSteps,
+  shadeRules,
 } from './game.ts';
 import { createMemoryStore } from './store.ts';
+
+// These tests check other rules; shade hits are tested in shades.test.ts.
+shadeRules.enabled = false;
 
 const DAY = 86_400_000;
 // Monday 9 Nov 2026, 12:00 UTC.

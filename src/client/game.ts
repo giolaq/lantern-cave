@@ -40,7 +40,8 @@ import { nextOpening, resultOpeningFor } from './result-countdown.ts';
 import { sessionLoader } from './session-loader.ts';
 import { createWalkHints } from './walk-hints.ts';
 import { isMuted, setMuted, setSoundTheme, sfx, unlockSound } from './sound.ts';
-import { previewWalk, walkPose } from '../shared/walk.ts';
+import { STEP_MS, previewWalk, walkPose } from '../shared/walk.ts';
+import { type ShadeRoute, shadePose } from '../shared/shades.ts';
 import { adviceText, lowLightAdvice } from '../shared/advice.ts';
 import { reportCheckpoint } from './journey.ts';
 
@@ -80,7 +81,9 @@ const helpClose = el<HTMLButtonElement>('help-close');
 
 // ---- State ------------------------------------------------------------------
 
-const STEP_MS = 105;
+/** Shades in the open regions, and how far the server's clock is ahead of this one. */
+let shades: ShadeRoute[] = [];
+let clockSkew = 0;
 const WALL = 0;
 const FLOOR = 1;
 
@@ -538,6 +541,16 @@ const celebrate = (event: GameEvent, at: number): void => {
         ? 'You reach the echo before anyone else. +5'
         : 'You reach the echo. +5',
       3200
+    );
+    return;
+  }
+  if (event.type === 'shade') {
+    burst(event.idx, [120, 90, 170], 26, 1.1);
+    sfx.out();
+    float(pos, `-${event.light} light`, '#b9a3ff');
+    toast(
+      `A shade brushes your flame and drains ${event.light} light. They only find explorers who are walking.`,
+      3800
     );
     return;
   }
@@ -2369,6 +2382,80 @@ const draw = (frameTime: number): void => {
   };
 
   /** A lamp left on the floor: a small lantern with its giver and light. */
+  /** A shade: a dark wisp with two pale eyes, gliding between tiles. */
+  const shadeFigure = (x: number, y: number, seed: number): void => {
+    const cx = isoX(x, y);
+    const cy = isoY(x, y);
+    const s = tw * 0.19;
+    const sway = Math.sin(ambientTime / 380 + seed) * s * 0.15;
+    const lift = th * 0.55 + Math.sin(ambientTime / 520 + seed) * th * 0.08;
+    ctx.fillStyle = 'rgba(0,0,0,0.35)';
+    ellipse(cx, cy + th * 0.05, s * 1.1, s * 0.45);
+    ctx.fill();
+    // A cold violet glow, so a shade stands out against the dark floor.
+    ctx.globalCompositeOperation = 'lighter';
+    const halo = ctx.createRadialGradient(
+      cx,
+      cy - lift,
+      0,
+      cx,
+      cy - lift,
+      s * 3.2
+    );
+    halo.addColorStop(0, 'rgba(150,110,255,0.32)');
+    halo.addColorStop(1, 'rgba(150,110,255,0)');
+    ctx.fillStyle = halo;
+    ctx.fillRect(cx - s * 3.2, cy - lift - s * 3.2, s * 6.4, s * 6.4);
+    ctx.globalCompositeOperation = 'source-over';
+    const body = ctx.createRadialGradient(
+      cx,
+      cy - lift,
+      0,
+      cx,
+      cy - lift,
+      s * 2
+    );
+    body.addColorStop(0, 'rgba(40,24,66,0.95)');
+    body.addColorStop(0.6, 'rgba(60,36,96,0.7)');
+    body.addColorStop(1, 'rgba(60,36,96,0)');
+    ctx.fillStyle = body;
+    ctx.beginPath();
+    ctx.moveTo(cx - s, cy - lift + s * 0.2);
+    ctx.quadraticCurveTo(
+      cx - s * 1.1,
+      cy - lift - s * 1.4,
+      cx,
+      cy - lift - s * 1.6
+    );
+    ctx.quadraticCurveTo(
+      cx + s * 1.1,
+      cy - lift - s * 1.4,
+      cx + s,
+      cy - lift + s * 0.2
+    );
+    ctx.quadraticCurveTo(
+      cx + s * 0.5 + sway,
+      cy - lift + s * 1.1,
+      cx,
+      cy - lift + s * 0.6
+    );
+    ctx.quadraticCurveTo(
+      cx - s * 0.5 + sway,
+      cy - lift + s * 1.1,
+      cx - s,
+      cy - lift + s * 0.2
+    );
+    ctx.fill();
+    ctx.fillStyle = '#d9ccff';
+    ctx.shadowColor = '#b9a3ff';
+    ctx.shadowBlur = 6;
+    ellipse(cx - s * 0.32, cy - lift - s * 0.7, s * 0.13, s * 0.18);
+    ctx.fill();
+    ellipse(cx + s * 0.32, cy - lift - s * 0.7, s * 0.13, s * 0.18);
+    ctx.fill();
+    ctx.shadowBlur = 0;
+  };
+
   const lampAt = (l: LampView): void => {
     const x = idxX(l.idx);
     const y = idxY(l.idx);
@@ -2769,6 +2856,22 @@ const draw = (frameTime: number): void => {
     }
   };
 
+  // Shades show only on tiles the explorer can see, gliding on the server's clock.
+  const shadesAt = new Map<number, { x: number; y: number; seed: number }[]>();
+  const shadeClock = Date.now() + clockSkew;
+  shades.forEach((shade, n) => {
+    const { a, b, frac } = shadePose(shade, shadeClock);
+    if (kind.get(a) !== FLOOR || kind.get(b) !== FLOOR) return;
+    const t = Math.min(1, frac * 1.6);
+    const list = shadesAt.get(a) ?? [];
+    list.push({
+      x: idxX(a) + (idxX(b) - idxX(a)) * t,
+      y: idxY(a) + (idxY(b) - idxY(a)) * t,
+      seed: n * 1.7,
+    });
+    shadesAt.set(a, list);
+  });
+
   const othersAt = new Map<number, OtherView>();
   for (const o of others) if (o.pos !== pos) othersAt.set(o.pos, o);
 
@@ -2795,6 +2898,8 @@ const draw = (frameTime: number): void => {
         if (flasks.has(i)) flask(x, y);
         const r = relics.get(i);
         if (r) relic(r);
+        for (const sh of shadesAt.get(i) ?? [])
+          shadeFigure(sh.x, sh.y, sh.seed);
         const l = lamps.get(i);
         if (l && l.idx !== pos) lampAt(l);
         const o = othersAt.get(i);
@@ -3082,6 +3187,8 @@ const loadSession = sessionLoader(
     for (const sign of s.signs) signs.set(sign.idx, sign);
     for (const l of s.lamps) lamps.set(l.idx, l);
     canLamp = s.canLamp;
+    shades = s.shades;
+    clockSkew = s.serverNow - Date.now();
     others = s.others;
     deeds = s.deeds;
     canSign = s.canSign;

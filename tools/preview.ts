@@ -33,12 +33,15 @@ import {
   refillLight,
   rememberAvatar,
   takeSteps,
+  shadeRules,
 } from '../src/server/core/game.ts';
 import { createMemoryStore } from '../src/server/core/store.ts';
 import { carveInscription } from '../src/server/core/inscription.ts';
 import { wipeWeek } from '../src/server/core/wipe.ts';
 
 const store = createMemoryStore();
+// Automated checks walk on fixed clocks; LANTERN_SHADES=off keeps shades from touching them.
+if (process.env.LANTERN_SHADES === 'off') shadeRules.enabled = false;
 const root = join(import.meta.dirname, '..', 'dist', 'client');
 const port = Number(process.env.PORT ?? 5173);
 /** Stand-in Snoovatars for the simulated explorers: a small figure in a colour of their own. */
