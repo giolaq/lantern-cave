@@ -131,6 +131,18 @@
       </button>
     </footer>
 
+    <dialog class="veil" id="away" aria-labelledby="away-title">
+      <section class="card help-card">
+        <div class="card-kicker">Since your last descent</div>
+        <h1 class="card-title" id="away-title">While you were away</h1>
+        <ul class="away-list" id="away-list"></ul>
+        <p class="away-score" id="away-score"></p>
+        <button class="btn btn-primary" id="away-close" type="button">
+          Back to the map
+        </button>
+      </section>
+    </dialog>
+
     <dialog class="veil" id="help" aria-labelledby="help-title">
       <section class="card help-card">
         <div class="card-kicker" id="help-kicker">A cave we map together</div>
@@ -284,6 +296,7 @@
               <div class="stat">
                 <div class="stat-num" id="st-streak">0</div>
                 <div class="stat-label">day streak</div>
+                <div class="stat-note" id="st-shield"></div>
               </div>
               <div class="stat">
                 <div class="stat-num" id="st-rank">–</div>

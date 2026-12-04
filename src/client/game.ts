@@ -1,4 +1,5 @@
 import type {
+  AwayReport,
   ErrorResponse,
   GameEvent,
   Hint,
@@ -77,6 +78,7 @@ const signSheetEl = el<HTMLDialogElement>('sign-sheet');
 const shareBtn = el<HTMLButtonElement>('share-btn');
 const joinBtn = el<HTMLButtonElement>('join-btn');
 const helpEl = el<HTMLDialogElement>('help');
+const awayEl = el<HTMLDialogElement>('away');
 const helpClose = el<HTMLButtonElement>('help-close');
 
 // ---- State ------------------------------------------------------------------
@@ -897,6 +899,12 @@ const showResult = async (): Promise<void> => {
     trailNote.hidden = notes.length === 0;
     trailNote.textContent = notes.join(' ');
     setText('st-streak', String(r.streak));
+    setText(
+      'st-shield',
+      r.shieldReady
+        ? '🛡️ One missed day this week is covered'
+        : "🛡️ This week's shield is used"
+    );
     setText('st-rank', r.rank > 0 ? `#${r.rank}` : '–');
     setText(
       'st-rank-label',
@@ -1270,6 +1278,58 @@ const hideHelp = (): void => {
 helpEl.addEventListener('close', () => el('help-btn').focus());
 el('help-btn').addEventListener('click', showHelp);
 helpClose.addEventListener('click', hideHelp);
+
+/** What other explorers did with your work while you were gone. */
+const showAway = (report: AwayReport, streak: number): void => {
+  const lines: [string, string][] = [];
+  if (report.trailWalkers > 0)
+    lines.push([
+      '👣',
+      `${report.trailWalkers} ${
+        report.trailWalkers === 1 ? 'explorer' : 'explorers'
+      } walked trails you lit.`,
+    ]);
+  if (report.lampTakers.length > 0)
+    lines.push([
+      '🕯️',
+      `u/${report.lampTakers.join(' and u/')} took up your lamp.`,
+    ]);
+  if (report.kindles > 0)
+    lines.push([
+      '🔥',
+      report.kindles === 1
+        ? 'Your signs were kindled once.'
+        : `Your signs were kindled ${report.kindles} times.`,
+    ]);
+  if (report.goalMet)
+    lines.push([
+      '🏮',
+      `The subreddit met yesterday's goal, so your lantern holds ${report.goalLight} more light today.`,
+    ]);
+  if (report.shielded)
+    lines.push([
+      '🛡️',
+      `You missed a day, and this week's shield kept your ${streak}-day streak.`,
+    ]);
+  el('away-list').replaceChildren(
+    ...lines.map(([icon, text]) => {
+      const li = document.createElement('li');
+      const mark = document.createElement('span');
+      mark.setAttribute('aria-hidden', 'true');
+      mark.textContent = icon;
+      li.append(mark, text);
+      return li;
+    })
+  );
+  setText(
+    'away-score',
+    report.score > 0
+      ? `You earned ${report.score} score while you were away.`
+      : ''
+  );
+  awayEl.showModal();
+};
+el('away-close').addEventListener('click', () => awayEl.close());
 helpEl.addEventListener('click', (event) => {
   if (event.target === helpEl) hideHelp();
 });
@@ -3204,6 +3264,7 @@ const loadSession = sessionLoader(
     busy = false;
     refreshHud();
     if ((s.done && light <= 0) || spentLastLight) void showResult();
+    else if (s.away) showAway(s.away, s.streak);
     else if (wasRecovering) toast('You are back where you stopped.');
     else if (s.firstVisit && s.inscription)
       toast(

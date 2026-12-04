@@ -351,9 +351,9 @@ test('finding the relic scores once and streaks carry over days', async () => {
   };
   await takeFirstStep(MONDAY + DAY);
   assert.equal((await getResult(store, ada, MONDAY + DAY)).streak, 2);
-  // Skip a day and the streak resets.
-  await takeFirstStep(MONDAY + 3 * DAY);
-  assert.equal((await getResult(store, ada, MONDAY + 3 * DAY)).streak, 1);
+  // Skip two days and the streak resets, even with the week's shield.
+  await takeFirstStep(MONDAY + 4 * DAY);
+  assert.equal((await getResult(store, ada, MONDAY + 4 * DAY)).streak, 1);
 });
 
 test('signs are left once a day and kindling rewards both explorers', async () => {

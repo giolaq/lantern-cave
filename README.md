@@ -30,6 +30,10 @@ A daily game for Reddit, built on Devvit Web. Everyone in the subreddit explores
 15. **Comments become part of the cave.** Each day, the top comment on yesterday's post (not a result card, and not one a moderator removed) is carved at today's entrance, on the splash and as you enter.
 16. On Monday, when a new cave opens, the old one gets a **map post**: the whole week's shared map lighting up region by region, who found each relic, the top explorers and the most-kindled sign. Moderators can also post **the map so far** at any time from the subreddit menu; it never shows where today's relic is.
 
+When you come back, a card tells you what happened to your work since you last played: how many explorers walked your trails, who took up your lamp, how often your signs were kindled, whether the subreddit met yesterday's goal, and the score all of that earned you. It appears once a day, and only when there is something to tell.
+
+Daily streaks count consecutive days played. Each week you get one streak shield: a single missed day is covered and the streak carries on. A second missed day in the same week, or two days missed in a row, starts it over. The result card shows whether this week's shield is still ready.
+
 Lifetime tiles earn rank titles (Wanderer, Torchbearer, Pathfinder, Cartographer, Deepwalker, Lamplighter), shown as your user flair in the subreddit.
 
 A new region of the cave opens every day at 00:00 UTC. A new cave starts every Monday.
