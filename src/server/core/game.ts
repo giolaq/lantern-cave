@@ -1,4 +1,5 @@
 import type {
+  AwayReport,
   Community,
   GameEvent,
   Hint,
@@ -588,18 +589,39 @@ const communityFor = async (
   };
 };
 
+/**
+ * One missed day a week does not break a streak: the week's shield covers it.
+ * True when the shield is still unused this week and the gap is exactly one missed day.
+ */
+const shieldCovers = (raw: Record<string, string>, date: CaveDate): boolean =>
+  date.dayNum - Number(raw.last ?? -10) === 2 &&
+  Number(raw.shieldWeek ?? -1) !== date.week;
+
 const streakFor = async (
   store: Store,
   date: CaveDate,
   id: string | null
-): Promise<{ streak: number; best: number }> => {
-  if (!id) return { streak: 0, best: 0 };
+): Promise<{
+  streak: number;
+  best: number;
+  /** True when this week's shield is still unused. */
+  shieldReady: boolean;
+  /** True when the shield will cover a day missed since the last descent. */
+  shielding: boolean;
+}> => {
+  if (!id) return { streak: 0, best: 0, shieldReady: false, shielding: false };
   const raw = await store.hGetAll(keys.streak(id));
   const last = Number(raw.last ?? -10);
   const count = Number(raw.count ?? 0);
-  // A streak is still alive if the last descent was today or yesterday.
-  const alive = date.dayNum - last <= 1;
-  return { streak: alive ? count : 0, best: Number(raw.best ?? 0) };
+  const shielding = shieldCovers(raw, date);
+  // A streak is alive if the last descent was today or yesterday, or the shield covers one missed day.
+  const alive = date.dayNum - last <= 1 || shielding;
+  return {
+    streak: alive ? count : 0,
+    best: Number(raw.best ?? 0),
+    shieldReady: Number(raw.shieldWeek ?? -1) !== date.week,
+    shielding,
+  };
 };
 
 const markPlayed = async (
@@ -610,7 +632,9 @@ const markPlayed = async (
 ): Promise<void> => {
   const raw = await store.hGetAll(keys.streak(player.id));
   const last = Number(raw.last ?? -10);
-  const count = last === date.dayNum - 1 ? Number(raw.count ?? 0) + 1 : 1;
+  const shielded = shieldCovers(raw, date);
+  const count =
+    last === date.dayNum - 1 || shielded ? Number(raw.count ?? 0) + 1 : 1;
   const best = Math.max(count, Number(raw.best ?? 0));
   // Always record today's explorer, so a wiped week still knows who is playing.
   await Promise.all([
@@ -620,6 +644,7 @@ const markPlayed = async (
           last: String(date.dayNum),
           count: String(count),
           best: String(best),
+          ...(shielded ? { shieldWeek: String(date.week) } : {}),
         }),
     store.zAdd(keys.explorers(date.dayNum), {
       member: player.id,
@@ -654,6 +679,65 @@ const creditTrails = async (
   );
 };
 
+/**
+ * What happened to a returning explorer's work since they last played: trails
+ * walked, lamps taken, signs kindled, the community goal and the streak shield.
+ * Shown once a day, and only when there is something to tell.
+ */
+const awayReport = async (
+  store: Store,
+  date: CaveDate,
+  id: string,
+  community: Community,
+  shielding: boolean
+): Promise<AwayReport | null> => {
+  const lampsKey = `lampsSeen:${date.week}`;
+  const kindlesKey = `kindlesSeen:${date.week}`;
+  const [life, streakRaw, carriers, kindles] = await Promise.all([
+    store.hMGet(keys.life(id), ['tiles', 'awayDay', lampsKey, kindlesKey]),
+    store.hGetAll(keys.streak(id)),
+    lampCarriers(store, date.week, id),
+    signKindlesFor(store, date.week, id),
+  ]);
+  if (Number(life[0] ?? 0) === 0 || Number(life[1] ?? -1) === date.dayNum)
+    return null;
+  // Trail credit is kept per day; count from the last day played up to today.
+  const last = Number(streakRaw.last ?? date.dayNum);
+  const from = Math.max(last, date.dayNum - 6);
+  const walkerCounts = await Promise.all(
+    Array.from({ length: date.dayNum - from + 1 }, (_, k) =>
+      store.hLen(keys.trailWalkers(from + k, id))
+    )
+  );
+  const trailWalkers = walkerCounts.reduce((sum, n) => sum + n, 0);
+  const newLamps = Math.max(0, carriers.length - Number(life[2] ?? 0));
+  const newKindles = Math.max(0, kindles - Number(life[3] ?? 0));
+  await store.hSet(keys.life(id), {
+    awayDay: String(date.dayNum),
+    [lampsKey]: String(carriers.length),
+    [kindlesKey]: String(kindles),
+  });
+  const report: AwayReport = {
+    trailWalkers,
+    lampTakers: newLamps > 0 ? carriers.slice(-newLamps) : [],
+    kindles: newKindles,
+    goalMet: community.goal.warmedToday,
+    goalLight: community.goal.light,
+    shielded: shielding,
+    score:
+      trailWalkers * TRAIL_SCORE +
+      newLamps * LAMP_SCORE +
+      newKindles * KINDLE_SCORE,
+  };
+  const anything =
+    report.trailWalkers > 0 ||
+    report.lampTakers.length > 0 ||
+    report.kindles > 0 ||
+    report.goalMet ||
+    report.shielded;
+  return anything ? report : null;
+};
+
 export const getSession = async (
   store: Store,
   player: Player,
@@ -675,6 +759,9 @@ export const getSession = async (
       inscriptionFor(store, date.dayNum),
     ]);
   const needsDark = player.id !== null && Number(life[0] ?? 0) === 0;
+  const away = player.id
+    ? await awayReport(store, date, player.id, community, streak.shielding)
+    : null;
   const trod = Object.keys(trodRaw).map(Number);
   const seen = revealAround([...trod, s.pos]);
   const [items, signs, others, lamps] = await Promise.all([
@@ -695,6 +782,8 @@ export const getSession = async (
     light: s.light,
     maxLight: s.maxLight,
     firstVisit: !s.started,
+    away,
+    shieldReady: streak.shieldReady,
     walkLessons: {
       dark: needsDark,
       // Older accounts with lit tiles predate the separate free-trail lesson.
@@ -1156,6 +1245,7 @@ export const getResult = async (
     explorers,
     streak: streak.streak,
     bestStreak: streak.best,
+    shieldReady: streak.shieldReady,
     relicToday: s.relic,
     relicFoundBy: relicFoundBy ?? null,
     trailWalkers,

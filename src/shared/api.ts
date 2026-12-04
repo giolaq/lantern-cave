@@ -90,6 +90,23 @@ export type Community = {
   };
 };
 
+/** What happened to a returning explorer's work since they last played. */
+export type AwayReport = {
+  /** Explorers who walked trails this player lit. */
+  trailWalkers: number;
+  /** Explorers who took up this player's lamps since the last visit. */
+  lampTakers: string[];
+  /** New kindles on this player's signs. */
+  kindles: number;
+  /** True when the community met yesterday's goal, so lanterns hold more light today. */
+  goalMet: boolean;
+  goalLight: number;
+  /** True when this week's streak shield is covering a missed day. */
+  shielded: boolean;
+  /** Score earned from all of the above. */
+  score: number;
+};
+
 /** True while the explorer still needs to learn that kind of step. */
 export type WalkLessons = { dark: boolean; trail: boolean };
 
@@ -104,6 +121,10 @@ export type SessionResponse = {
   light: number;
   maxLight: number;
   firstVisit: boolean;
+  /** Shown once a day to a returning explorer, when there is news. */
+  away: AwayReport | null;
+  /** True when this week's streak shield is still unused. */
+  shieldReady: boolean;
   walkLessons: WalkLessons;
   done: boolean;
   tiles: Tiles;
@@ -211,6 +232,8 @@ export type ResultResponse = {
   explorers: number;
   streak: number;
   bestStreak: number;
+  /** True when this week's streak shield is still unused. */
+  shieldReady: boolean;
   relicToday: boolean;
   relicFoundBy: string | null;
   /** Explorers who walked a trail this player lit, today. */
