@@ -60,9 +60,26 @@ export type Cave = {
   water: Set<number>;
   /** A smaller second relic per region, awake once the main relic is found. */
   echoes: number[];
+  /** Shades that wander each region, drawn from their own random stream. */
+  shades: Shade[];
 };
 
+/** A shade walks its route forwards and back, one tile per tick, starting `offset` ticks in. */
+export type Shade = {
+  region: number;
+  route: number[];
+  offset: number;
+};
+
+export const SHADES_PER_REGION = 2;
+/** Tiles of a shade's route. */
+export const SHADE_ROUTE = 20;
+/** Walking distance from the entrance that shades never enter, so the first steps are safe. */
+export const SHADE_SAFE_STEPS = 5;
+
 export const WATER_COST = 2;
+/** The fewest tiles, in a straight line, between a region's entrance and its relic. */
+export const RELIC_MIN_LINE = 12;
 
 export const toIdx = (x: number, y: number): number => y * CAVE_W + x;
 export const idxX = (idx: number): number => idx % CAVE_W;
@@ -210,15 +227,24 @@ export const generateCave = (seed: string): Cave => {
     }
 
     const dist = regionDistances(floor, entry, r);
-    let relic = entry;
-    let far = -1;
-    for (const [i, d] of dist) {
-      // Never put the relic in the exit shaft's last tile, so it stays a detour.
-      if (d > far && idxY(i) < bottom) {
-        far = d;
-        relic = i;
+    // The relic is the farthest walk from the entrance, among tiles that are
+    // also far in a straight line, so it never sits just behind a wall from
+    // the start. Never the exit shaft's last tile, so it stays a detour.
+    const farthest = (minLine: number): number => {
+      let best = -1;
+      let far = -1;
+      for (const [i, d] of dist) {
+        const line =
+          Math.abs(idxX(i) - idxX(entry)) + Math.abs(idxY(i) - idxY(entry));
+        if (d > far && idxY(i) < bottom && line >= minLine) {
+          far = d;
+          best = i;
+        }
       }
-    }
+      return best;
+    };
+    const placed = farthest(RELIC_MIN_LINE);
+    const relic = placed >= 0 ? placed : farthest(0);
     relics.push(relic);
 
     const candidates = [...dist.entries()]
@@ -235,7 +261,68 @@ export const generateCave = (seed: string): Cave => {
   }
 
   const features = placeFeatures(seed, floor, entries, relics, flasks);
-  return { seed, floor, entries, relics, flasks, floorCounts, ...features };
+  const shades = placeShades(seed, floor, entries);
+  return {
+    seed,
+    floor,
+    entries,
+    relics,
+    flasks,
+    floorCounts,
+    ...features,
+    shades,
+  };
+};
+
+/**
+ * Wandering shades. Each follows a random route through its region, away from
+ * the entrance, and walks it back and forth. Their own random stream keeps
+ * every other part of an existing cave where it was.
+ */
+const placeShades = (
+  seed: string,
+  floor: Uint8Array,
+  entries: readonly number[]
+): Shade[] => {
+  const rand = mulberry32(hashSeed(`${seed}:shades`));
+  const shades: Shade[] = [];
+  for (let r = 0; r < REGION_COUNT; r++) {
+    const dist = regionDistances(floor, entries[r] as number, r);
+    const roam = new Set(
+      [...dist.entries()]
+        .filter(([, d]) => d >= SHADE_SAFE_STEPS)
+        .map(([i]) => i)
+    );
+    const neighbours = (at: number): number[] =>
+      DIRS.map(([dx, dy]) => toIdx(idxX(at) + dx, idxY(at) + dy))
+        .filter((t) => roam.has(t) && isAdjacent(at, t))
+        .sort((a, b) => a - b);
+    // A shade starts where it can move, so it never stands still.
+    const starts = [...roam]
+      .filter((t) => neighbours(t).length > 0)
+      .sort((a, b) => a - b);
+    for (let n = 0; n < SHADES_PER_REGION && starts.length > 0; n++) {
+      let at = starts[Math.floor(rand() * starts.length)] as number;
+      const route = [at];
+      let previous = -1;
+      while (route.length < SHADE_ROUTE) {
+        const next = neighbours(at);
+        if (next.length === 0) break;
+        // Mostly keep going; turn back only at a dead end.
+        const ahead = next.filter((t) => t !== previous);
+        const pool = ahead.length > 0 ? ahead : next;
+        previous = at;
+        at = pool[Math.floor(rand() * pool.length)] as number;
+        route.push(at);
+      }
+      shades.push({
+        region: r,
+        route,
+        offset: Math.floor(rand() * Math.max(1, 2 * (route.length - 1))),
+      });
+    }
+  }
+  return shades;
 };
 
 /**

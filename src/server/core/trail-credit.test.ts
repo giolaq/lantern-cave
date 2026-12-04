@@ -11,8 +11,12 @@ import {
   refillLight,
   takeSteps,
   watchOf,
+  shadeRules,
 } from './game.ts';
 import { type Store, createMemoryStore } from './store.ts';
+
+// These tests check other rules; shade hits are tested in shades.test.ts.
+shadeRules.enabled = false;
 
 const HOUR = 3_600_000;
 const DAY = 24 * HOUR;

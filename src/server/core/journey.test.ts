@@ -14,9 +14,12 @@ import {
   type JourneyCheckpoint,
 } from '../../shared/journey.ts';
 import { journey } from '../routes/journey.ts';
-import { getSession, keys, placeSign, takeSteps } from './game.ts';
+import { getSession, keys, placeSign, takeSteps, shadeRules } from './game.ts';
 import { createMemoryStore } from './store.ts';
 import { recordCheckpoint } from './journey.ts';
+
+// These tests check other rules; shade hits are tested in shades.test.ts.
+shadeRules.enabled = false;
 
 const now = Date.UTC(2026, 10, 18, 12);
 const { dayNum, week, dayIdx } = caveDate(now);

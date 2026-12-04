@@ -8,8 +8,11 @@ import {
   regionOf,
 } from '../../shared/cave.ts';
 import { THEMES } from '../../shared/themes.ts';
-import { caveOf, getSummary, keys, takeSteps } from './game.ts';
+import { caveOf, getSummary, keys, takeSteps, shadeRules } from './game.ts';
 import { createMemoryStore } from './store.ts';
+
+// These tests check other rules; shade hits are tested in shades.test.ts.
+shadeRules.enabled = false;
 
 const TUESDAY = Date.UTC(2026, 10, 10, 12);
 const ada = { id: 't2_ada', name: 'ada' };

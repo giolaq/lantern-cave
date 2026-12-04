@@ -28,6 +28,9 @@ const reddit = {
 mock.module('@devvit/web/server', { namedExports: { context, redis, reddit } });
 const { internal } = await import('../src/server/routes/internal.ts');
 const { api } = await import('../src/server/routes/api.ts');
+// This check covers posts and sharing; shade hits are tested in shades.test.ts.
+const { shadeRules } = await import('../src/server/core/game.ts');
+shadeRules.enabled = false;
 const request = async (app, path, body, expected = 200) => {
   const options =
     body === undefined

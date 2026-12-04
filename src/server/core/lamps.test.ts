@@ -14,8 +14,12 @@ import {
   leaveLamp,
   refillLight,
   takeSteps,
+  shadeRules,
 } from './game.ts';
 import { createMemoryStore } from './store.ts';
+
+// These tests check other rules; shade hits are tested in shades.test.ts.
+shadeRules.enabled = false;
 
 const DAY = 86_400_000;
 const MONDAY = Date.UTC(2026, 10, 9, 12);

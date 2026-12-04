@@ -44,7 +44,12 @@ import {
   rankFor,
 } from '../../shared/lore.ts';
 import { regionInfo, themeFor } from '../../shared/themes.ts';
-import { FLASK_LIGHT, MAX_PATH } from '../../shared/walk.ts';
+import { FLASK_LIGHT, MAX_PATH, STEP_MS } from '../../shared/walk.ts';
+import {
+  SHADE_DAMAGE,
+  SHADE_GRACE_MS,
+  shadeTouches,
+} from '../../shared/shades.ts';
 import { inscriptionFor } from './inscription.ts';
 import type { Store } from './store.ts';
 
@@ -77,6 +82,12 @@ const WATCH_NAMES = ['night', 'dawn', 'day', 'dusk'] as const;
 export const watchOf = (nowMs: number): (typeof WATCH_NAMES)[number] =>
   WATCH_NAMES[Math.floor((new Date(nowMs).getUTCHours() % 24) / 6)] ?? 'night';
 const MAX_OTHERS = 12;
+
+/**
+ * Shade hits can be switched off for tests and checks of other rules, which
+ * walk on fixed clocks and would otherwise meet shades by chance.
+ */
+export const shadeRules = { enabled: true };
 
 /** A rule the player ran into. The message is safe to show them. */
 export class GameError extends Error {}
@@ -182,6 +193,8 @@ type DayState = {
   sign: boolean;
   /** True once today's lamp is left. */
   lamp: boolean;
+  /** When a shade last drained this explorer, in ms since the epoch. */
+  hitAt: number;
   shared: boolean;
   /** Today's walk, one letter per step: d dark, f free, o flask, r relic, e echo, l lamp. */
   log: string;
@@ -294,6 +307,7 @@ const loadDay = async (
       deeds: [],
       sign: false,
       lamp: false,
+      hitAt: 0,
       shared: false,
       log: '',
     };
@@ -311,6 +325,7 @@ const loadDay = async (
     deeds: (raw.deeds ?? '').split(',').filter(Boolean) as DeedId[],
     sign: raw.sign === '1',
     lamp: raw.lamp === '1',
+    hitAt: Number(raw.hitAt ?? 0),
     shared: raw.shared === '1',
     log: raw.log ?? '',
   };
@@ -334,6 +349,7 @@ const saveDay = async (
     deeds: s.deeds.join(','),
     sign: s.sign ? '1' : '0',
     lamp: s.lamp ? '1' : '0',
+    hitAt: String(s.hitAt),
     shared: s.shared ? '1' : '0',
     log: s.log.slice(0, MAX_LOG),
   });
@@ -696,6 +712,10 @@ export const getSession = async (
     signs,
     lamps,
     canLamp: !s.lamp,
+    shades: cave.shades
+      .filter((shade) => shade.region <= date.dayIdx)
+      .map((shade) => ({ route: shade.route, offset: shade.offset })),
+    serverNow: nowMs,
     others,
     deeds: deedViews(date, s),
     canSign: !s.sign,
@@ -721,6 +741,7 @@ export const takeSteps = async (
   let scoreGain = 0;
   let trailBy: string | null = null;
   const owners = new Set<string>();
+  let hurt = false;
 
   const steps = path.slice(0, MAX_PATH);
   const [already, found, lampsRaw] = await Promise.all([
@@ -742,6 +763,26 @@ export const takeSteps = async (
       isAdjacent(s.pos, next);
     if (!legal) {
       stopped = true;
+      break;
+    }
+
+    // A shade that touches a walking explorer drains light and stops the walk.
+    const arrive = nowMs + (n + 1) * STEP_MS;
+    if (
+      shadeRules.enabled &&
+      arrive - s.hitAt >= SHADE_GRACE_MS &&
+      cave.shades.some(
+        (shade) =>
+          shade.region === regionOf(next) &&
+          shadeTouches(shade, s.pos, next, arrive, STEP_MS)
+      )
+    ) {
+      const lost = Math.min(s.light, SHADE_DAMAGE);
+      s.light -= lost;
+      s.hitAt = arrive;
+      hurt = true;
+      stopped = true;
+      events.push({ type: 'shade', idx: next, light: lost });
       break;
     }
 
@@ -850,7 +891,7 @@ export const takeSteps = async (
     if (s.log.length < MAX_LOG) s.log += mark;
   }
 
-  if (confirmedSteps > 0) {
+  if (confirmedSteps > 0 || hurt) {
     scoreGain += settleDeeds(date, s, events);
 
     const writes: Promise<unknown>[] = [

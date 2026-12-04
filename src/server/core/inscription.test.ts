@@ -1,13 +1,16 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { caveDate } from '../../shared/cave.ts';
-import { getSession, getSummary } from './game.ts';
+import { getSession, getSummary, shadeRules } from './game.ts';
 import {
   type CommentLike,
   carveInscription,
   pickInscription,
 } from './inscription.ts';
 import { createMemoryStore } from './store.ts';
+
+// These tests check other rules; shade hits are tested in shades.test.ts.
+shadeRules.enabled = false;
 
 const POST = 't3_abc';
 const comment = (over: Partial<CommentLike>): CommentLike => ({

@@ -20,7 +20,7 @@ const fixture = 'dist/client/motion-check.html';
 const recapFixture = 'dist/client/recap-check.html';
 const profile = await mkdtemp(join(tmpdir(), 'lantern-motion-'));
 const preview = spawn(process.execPath, ['tools/preview.ts'], {
-  env: { ...process.env, PORT: '0' },
+  env: { ...process.env, PORT: '0', LANTERN_SHADES: 'off' },
   stdio: ['ignore', 'pipe', 'inherit'],
 });
 try {
