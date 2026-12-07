@@ -67,8 +67,6 @@ Moderators of the subreddit can refill their lantern to keep testing: type `refi
 
 To preview the other themes, type `biome` or tap the region name five times. This only changes your own screen, so anyone can use it.
 
-To start the week over, moderators can choose **Lantern: wipe this week (testing)** from the subreddit menu, twice within 60 seconds. It deletes this week's map, trails, relics, lamps, signs, scores and everyone's progress, and starts a new cave. Lifetime tiles, streaks and posts stay. It cannot be undone. Remove this menu item before listing the app publicly.
-
 ## Project layout
 
 | Path                             | What it holds                                               |
@@ -81,7 +79,7 @@ To start the week over, moderators can choose **Lantern: wipe this week (testing
 | `src/server/core/store.ts`       | The `Store` type and an in-memory version for tests         |
 | `src/server/core/post.ts`        | Creates the daily post exactly once                         |
 | `src/server/core/inscription.ts` | Picks and stores the comment carved at each entrance        |
-| `src/server/core/wipe.ts`        | The moderator's week wipe                                   |
+| `src/server/core/wipe.ts`        | Week wipe for the local preview (`/preview/wipe`)           |
 | `src/shared/walk.ts`             | Route cost previews shared by client and tests              |
 | `src/shared/advice.ts`           | The low-light hint                                          |
 | `src/server/routes/`             | `/api/*` endpoints for the client, `/internal/*` for Reddit |
@@ -143,7 +141,6 @@ The lifetime hash `life:{userId}` tracks lit tiles and whether the explorer has 
 | `d:{day}:trail:{userId}` | hash       | walkers who used that explorer's trails that day                  |
 | `d:{day}:inscription`    | hash       | text and author of the comment carved at that day's entrance      |
 | `posts`                  | hash       | UTC day number → confirmed daily post ID                          |
-| `wipe-armed`             | hash       | moderator id → when they first chose the week wipe                |
 | `share-threads`          | hash       | post ID → the app's pinned comment that collects shared results   |
 | `recaps`                 | hash       | week → final recap ID, or week:day → active map ID                |
 | `post-claims`            | hash       | posts:day or recaps:field → timestamp and unique submission token |

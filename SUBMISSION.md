@@ -18,7 +18,6 @@ Since version 0.0.2 (30 November) the game has added:
 - shared results posted as replies to a comment the app pins on each daily post, as Reddit asks of automated comments
 - a Join button on the result card that subscribes the player to the subreddit
 - a post card that explains the game to new players and shows a small map of today's lit trails
-- a moderator menu item that wipes the week, for testing
 
 Fixed along the way: the mid-week map post no longer shows where today's relic is, a timing bug could leave the map black after a walk, and the rubble mechanic was tried and removed.
 
@@ -33,7 +32,6 @@ Not yet checked on version 0.0.9: play by anyone other than the owner, the iOS a
 - [ ] Get 5 to 10 real players. Note how long they take to light their first tile, how long they play, and whether they notice lamps and trails. [Onboarding](https://github.com/giolaq/lantern-cave/issues/8), [Playtest](https://github.com/giolaq/lantern-cave/issues/7)
 - [ ] After a daily rollover, check the carved comment on the post card and whether the daily goal warmed today's lanterns.
 - [ ] After the rollover at 00:00 UTC on Monday 7 December (4 pm PT on Sunday), check that the weekly map post appears and replays the week, and save its link.
-- [ ] Remove the week-wipe menu item, or limit it to the test subreddit, before the app is listed publicly.
 - [ ] Freeze the code. Choose the demo post and open it from an account that does not moderate the subreddit after the rollover. Check that judges can reach every link, including the [developer listing](https://developers.reddit.com/apps/lantern-cave), which signed-out visitors could not see on 20 November.
 - [ ] Submit on Devpost with the description below, the app listing, the test subreddit and the playable post. The video and a public repository link are optional. [Official rules](https://redditgameofday2026.devpost.com/rules)
 

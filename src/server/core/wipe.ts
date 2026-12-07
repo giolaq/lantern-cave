@@ -2,30 +2,8 @@ import { caveDate } from '../../shared/cave.ts';
 import { forgetCave, keys } from './game.ts';
 import type { Store } from './store.ts';
 
-/** How long a moderator has to choose the wipe a second time. */
-export const WIPE_CONFIRM_MS = 60_000;
-const ARMED = 'wipe-armed';
-
 /**
- * Two-step confirmation: the first call arms the wipe for this moderator, a
- * second call within WIPE_CONFIRM_MS confirms it. Returns true on the second.
- */
-export const confirmWipe = async (
-  store: Store,
-  userId: string,
-  nowMs: number
-): Promise<boolean> => {
-  const armedAt = Number((await store.hGet(ARMED, userId)) ?? 0);
-  if (nowMs - armedAt <= WIPE_CONFIRM_MS) {
-    await store.hDel(ARMED, [userId]);
-    return true;
-  }
-  await store.hSet(ARMED, { [userId]: String(nowMs) });
-  return false;
-};
-
-/**
- * Starts this week over with a new cave: deletes the map, trails, relics,
+ * Local preview only (`/preview/wipe`): starts this week over with a new cave: deletes the map, trails, relics,
  * lamps, signs, weekly scores and every player's days this week. Lifetime
  * tiles, streaks, names and Snoovatars stay. Cannot be undone.
  */
