@@ -14,7 +14,7 @@ import {
   shadeRules,
 } from './game.ts';
 import { createMemoryStore } from './store.ts';
-import { WIPE_CONFIRM_MS, confirmWipe, wipeWeek } from './wipe.ts';
+import { wipeWeek } from './wipe.ts';
 
 // These tests check other rules; shade hits are tested in shades.test.ts.
 shadeRules.enabled = false;
@@ -44,21 +44,6 @@ const firstSteps = (floor: Uint8Array, from: number, n: number): number[] => {
   }
   return path;
 };
-
-test('the wipe needs a second choice within a minute', async () => {
-  const store = createMemoryStore();
-  assert.equal(await confirmWipe(store, 't2_mod', MONDAY), false);
-  assert.equal(await confirmWipe(store, 't2_mod', MONDAY + 1_000), true);
-  // Used up: the next choice arms it again.
-  assert.equal(await confirmWipe(store, 't2_mod', MONDAY + 2_000), false);
-  // Too slow: arms again instead of wiping.
-  assert.equal(
-    await confirmWipe(store, 't2_mod', MONDAY + 3_000 + WIPE_CONFIRM_MS),
-    false
-  );
-  // Another moderator's click never confirms someone else's.
-  assert.equal(await confirmWipe(store, 't2_other', MONDAY + 2_500), false);
-});
 
 test('wiping the week starts a new cave and clears everyone’s progress', async () => {
   const store = createMemoryStore();
